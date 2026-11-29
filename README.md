@@ -98,7 +98,8 @@ node scripts/e2e.mjs http://localhost:4173 face.y4m e2e-out
 and upload `public/wasm/*` to `<base>/tasks-vision-1.2.3/` and the two models to
 `<base>/models/face_landmarker/float16/1/` and `<base>/models/pose_landmarker_lite/float16/1/` (see `src/engine/assets.ts`).
 The CDN needs CORS for the app's origin and `application/wasm` / `text/javascript` content types. Unset, everything is
-served from the site itself.
+served from the site itself. Production uses `https://cdn.zidanbox.com/jejeg` (R2); upload with `scripts/upload-cdn.sh` after
+upgrading `@mediapipe/tasks-vision` or a model.
 
 `/debug` (not linked anywhere) shows the face-only reading next to face + shoulders, with the raw numbers, for tuning.
 
