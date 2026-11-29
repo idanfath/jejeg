@@ -195,7 +195,6 @@ export function Debug() {
       <div className="flex flex-wrap items-end justify-between gap-4 pt-6">
         <div>
           <h1 className="word text-6xl">Debug</h1>
-          <p className="mt-1 text-ink-2">Wajah saja vs wajah + bahu. Tidak ada yang disimpan; kalibrasi di sini terpisah dari kalibrasi aplikasi.</p>
         </div>
         <a className="link" href="/app">Kembali ke aplikasi</a>
       </div>
@@ -221,11 +220,10 @@ export function Debug() {
             bahu terlihat {L.pose ? `${Math.round(L.pose.vis * 100)}%` : '—'}
             {view !== 'front' && L.pose ? ` · sisi ${L.pose.side === 'L' ? 'kiri' : 'kanan'} badan` : ''}
           </p>
-          <p className="mt-1 text-sm text-ink-2">Kuning = titik wajah yang dipakai · putih = telinga & bahu dari model pose.</p>
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">
-          <Panel title="Wajah saja" sub="Yang dipakai aplikasi sekarang" target={faceTarget}
+          <Panel title="Wajah saja" sub="Pembanding, tanpa bahu" target={faceTarget}
             rows={[
               ['bungkuk', sm.current.face.y], ['miring', sm.current.face.x],
               ['roll kepala (°)', L.face && b ? L.face.roll - b.face.roll : null],
