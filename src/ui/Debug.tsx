@@ -15,7 +15,7 @@ import { Level, type LevelTarget } from './Level';
  *   forward head lowers it); lean = head tilt only (shoulder tilt can't be seen from the side).
  */
 
-type View = 'front' | 'side';
+type View = 'auto' | 'front' | 'side';
 type Pt = { x: number; y: number; z?: number; visibility?: number };
 
 interface PoseM { tilt: number; neck: number; cva: number; vis: number; side: 'L' | 'R' }
@@ -44,8 +44,25 @@ function poseMetrics(lm: Pt[], w: number, h: number): PoseM | null {
   return { tilt, neck, cva, vis, side: useL ? 'L' : 'R' };
 }
 
-function poseDev(m: PoseM, b: PoseBase, face: Deviation | null, view: View, sens: number): { slump: number; lean: number; parts: Record<string, number> } {
+/** 0 = camera straight in front, 1 = fully at the side. From the face's yaw at calibration (you look at the screen). */
+export const sideWeight = (calYaw: number) => Math.max(0, Math.min(1, (calYaw - 25) / 35));
+
+function poseDev(m: PoseM, b: PoseBase, face: Deviation | null, view: View, sens: number, calYaw = 0): { slump: number; lean: number; parts: Record<string, number> } {
   const faceLean = face?.lean ?? 0, faceSlump = face?.slump ?? 0;
+  if (view === 'auto') {
+    // Every signal is relative to its own calibration; take the strongest one, weighted by how well this
+    // camera angle can see it. From a diagonal, forward-head motion is partly towards the camera, so the
+    // side-view neck angle is foreshortened by ~sin(angle): scale it back up.
+    const ws = sideWeight(calYaw), ang = (Math.max(calYaw, 20) * Math.PI) / 180;
+    const cvaSlump = ws > 0 ? (((b.cva - m.cva) / CVA_FULL) * sens) / Math.max(0.5, Math.sin(ang)) : 0;
+    const neckSlump = ws < 1 ? ((b.neck - m.neck) / b.neck / NECK_FULL) * sens * (1 - ws) : 0;
+    const shoulderLean = -((m.tilt - b.tilt) / SHOULDER_TILT_FULL) * sens * (1 - ws);
+    return {
+      slump: Math.max(faceSlump, cvaSlump, neckSlump),
+      lean: Math.abs(shoulderLean) > Math.abs(faceLean) ? shoulderLean : faceLean,
+      parts: { ws, faceSlump, cvaSlump, neckSlump, shoulderLean, faceLean },
+    };
+  }
   if (view === 'side') {
     const neckSlump = ((b.cva - m.cva) / CVA_FULL) * sens;
     return { slump: neckSlump, lean: faceLean, parts: { neckSlump } };
@@ -70,7 +87,7 @@ export function Debug() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'on' | 'error'>('idle');
   const [err, setErr] = useState('');
-  const [view, setView] = useState<View>('front');
+  const [view, setView] = useState<View>('auto');
   const [sens, setSens] = useState(1);
   const [calib, setCalib] = useState<'none' | 'running' | 'done'>('none');
   const [, tick] = useState(0);
@@ -127,7 +144,7 @@ export function Debug() {
 
         const b = base.current, { view: vw, sens: sn } = cfg.current;
         L.faceDev = b && L.face ? deviation(L.face, b.face, sn) : null;
-        L.poseDev = b?.pose && L.pose ? poseDev(L.pose, b.pose, L.faceDev, vw, sn) : null;
+        L.poseDev = b?.pose && L.pose ? poseDev(L.pose, b.pose, L.faceDev, vw, sn, b.face.yaw) : null;
 
         const dt = sm.current.t ? now - sm.current.t : 0, a = sm.current.t ? 1 - Math.exp(-dt / 800) : 1;
         sm.current.t = now;
@@ -187,7 +204,7 @@ export function Debug() {
         {status !== 'on'
           ? <button className="btn btn-go" onClick={start} disabled={status === 'loading'}>{status === 'loading' ? 'Memuat model…' : 'Nyalakan kamera'}</button>
           : <button className="btn btn-solid" onClick={calibrate} disabled={calib === 'running'}>{calib === 'running' ? 'Duduk tegak… (3 detik)' : calib === 'done' ? 'Kalibrasi ulang' : 'Kalibrasi (3 detik)'}</button>}
-        <DSeg label="Posisi kamera" value={view} onChange={setView} options={[['front', 'Depan'], ['side', 'Samping']]} />
+        <DSeg label="Posisi kamera" value={view} onChange={setView} options={[['auto', 'Otomatis'], ['front', 'Depan'], ['side', 'Samping']]} />
         <DSeg label="Sensitivitas" value={sens} onChange={setSens} options={[[0.75, 'Longgar'], [1, 'Sedang'], [1.35, 'Ketat']]} />
         {status === 'error' && <span className="text-red">{err}</span>}
       </div>
@@ -202,7 +219,7 @@ export function Debug() {
           <p className="mt-2 text-sm text-ink-2">
             {r1(L.fps, 1)} fps · wajah {r1(L.faceMs, 0)} ms · pose {r1(L.poseMs, 0)} ms ·
             bahu terlihat {L.pose ? `${Math.round(L.pose.vis * 100)}%` : '—'}
-            {view === 'side' && L.pose ? ` · sisi ${L.pose.side === 'L' ? 'kiri' : 'kanan'} badan` : ''}
+            {view !== 'front' && L.pose ? ` · sisi ${L.pose.side === 'L' ? 'kiri' : 'kanan'} badan` : ''}
           </p>
           <p className="mt-1 text-sm text-ink-2">Kuning = titik wajah yang dipakai · putih = telinga & bahu dari model pose.</p>
         </div>
@@ -216,9 +233,17 @@ export function Debug() {
               ['skala', L.face && b ? L.face.iod / b.face.iod - 1 : null],
               ['yaw (°)', L.face?.yaw ?? null],
             ]} />
-          <Panel title="Wajah + bahu" sub={view === 'front' ? 'Kamera depan: garis bahu + panjang leher' : 'Kamera samping: sudut leher (telinga–bahu)'} target={poseTarget}
+          <Panel title="Wajah + bahu" sub={view === 'auto' ? `Otomatis: sudut kamera ${b ? Math.round(b.face.yaw) + '°' : '?'} dari kalibrasi, semua sinyal, ambil yang terkuat` : view === 'front' ? 'Kamera depan: garis bahu + panjang leher' : 'Kamera samping: sudut leher (telinga–bahu)'} target={poseTarget}
             warn={!L.pose || L.pose.vis < 0.5 ? 'Bahu tidak terlihat jelas. Mundurkan kamera atau miringkan ke bawah.' : b && !b.pose ? 'Bahu tidak terlihat saat kalibrasi. Kalibrasi ulang.' : undefined}
-            rows={view === 'front' ? [
+            rows={view === 'auto' ? [
+              ['bungkuk', sm.current.pose.y], ['miring', sm.current.pose.x],
+              ['bobot samping (0–1)', L.poseDev?.parts.ws ?? null],
+              ['bungkuk: wajah', L.poseDev?.parts.faceSlump ?? null],
+              ['bungkuk: sudut leher', L.poseDev?.parts.cvaSlump ?? null],
+              ['bungkuk: leher memendek', L.poseDev?.parts.neckSlump ?? null],
+              ['miring: kepala', L.poseDev?.parts.faceLean ?? null],
+              ['miring: bahu', L.poseDev?.parts.shoulderLean ?? null],
+            ] : view === 'front' ? [
               ['bungkuk', sm.current.pose.y], ['miring', sm.current.pose.x],
               ['miring bahu (°)', L.pose && b?.pose ? L.pose.tilt - b.pose.tilt : null],
               ['dari bahu', L.poseDev?.parts.shoulderLean ?? null],
