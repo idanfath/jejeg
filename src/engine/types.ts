@@ -12,6 +12,8 @@ export interface Features {
 export interface Baseline {
   cx: number; cy: number; iod: number; noseDrop: number; roll: number; yaw: number;
   blinkOpen: number; blinkThr: number; at: number;
+  /** 2 = roll measured from the head pose. Older calibrations used the 2D eye line and must be redone. */
+  v?: number;
 }
 
 export type PostureState = 'upright' | 'slouch' | 'lean' | 'absent';
@@ -22,7 +24,11 @@ export interface Deviation { slump: number; lean: number } // 1.0 = at the thres
 export interface Settings {
   sensitivity: 0.75 | 1 | 1.35;
   slouchDelaySec: number;
+  /** off when blinks can't be read reliably, e.g. a camera far to the side */
+  blinkReminder: boolean;
   lowBlinkPerMin: number;
+  /** desktop notifications; sound is set separately */
+  notify: boolean;
   /** voice = the reminder is spoken, so you know what it is about without looking. */
   sound: 'voice' | 'chime' | 'off';
   chime: 'ketuk' | 'lonceng' | 'marimba' | 'kaca';
@@ -32,6 +38,6 @@ export interface Settings {
   twenty: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { sensitivity: 1, slouchDelaySec: 30, lowBlinkPerMin: 8, sound: 'voice', chime: 'lonceng', volume: 0.8, voiceLang: 'id', persona: { id: 'zan', en: 'jacob' }, twenty: true };
+export const DEFAULT_SETTINGS: Settings = { sensitivity: 1, slouchDelaySec: 30, blinkReminder: true, lowBlinkPerMin: 8, notify: true, sound: 'voice', chime: 'lonceng', volume: 0.8, voiceLang: 'id', persona: { id: 'zan', en: 'jacob' }, twenty: true };
 
 export const BLINK_MAX_YAW = 35; // deg; beyond this one eye is foreshortened and blink scores are unreliable

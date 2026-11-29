@@ -354,7 +354,7 @@ class Engine {
 
   private fire(kind: ReminderKind | 'paused') {
     const [title, body] = MESSAGES[kind];
-    notify(title, body, 'jejeg-' + kind);
+    if (this.snap.settings.notify) notify(title, body, 'jejeg-' + kind);
     const snd = this.snap.settings.sound;
     if (snd === 'voice') playVoice(kind, this.snap.settings.chime); else if (snd === 'chime') chime(this.snap.settings.chime);
     if (kind === 'twenty') this.rec.addBreak();

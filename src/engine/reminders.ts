@@ -25,7 +25,7 @@ export class ReminderScheduler {
       if (long && (this.lastOutFire < this.outSince || t - this.lastOutFire >= SLOUCH_REPEAT)) { out.push(state); this.lastOutFire = t; }
     } else this.outSince = null;
 
-    if (blinkRate !== null && blinkRate < s.lowBlinkPerMin) {
+    if (s.blinkReminder && blinkRate !== null && blinkRate < s.lowBlinkPerMin) {
       this.lowBlinkSince ??= t;
       if (t - this.lowBlinkSince >= 60_000 && t - this.lastBlinkFire >= BLINK_COOLDOWN) { out.push('blink'); this.lastBlinkFire = t; }
     } else this.lowBlinkSince = null;

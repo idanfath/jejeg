@@ -33,13 +33,17 @@ export function extractFeatures(res: Result, w: number, h: number): Features | n
   const c = mid(a, b);
   const v = { x: nose.x - c.x, y: nose.y - c.y };
   const noseDrop = (v.x * perp.x + v.y * perp.y) / iod;
-  const roll = Math.atan2(ex.y, ex.x) * DEG;
+  let roll = Math.atan2(ex.y, ex.x) * DEG;
 
   let yaw: number;
   const m = res.facialTransformationMatrixes?.[0]?.data;
   if (m && m.length >= 16) {
     // column-major 4x4; third column = face forward axis. Magnitude only, so sign conventions don't matter.
     yaw = Math.atan2(Math.abs(m[8]), Math.abs(m[10])) * DEG;
+    // True sideways tilt: how far the face's ear-to-ear axis (first column) points up or down in camera space.
+    // The 2D eye-line angle also tilts when a turned head is pitched (camera off to the side, or face near the
+    // frame edge), which made turning read as leaning. Sign matches the 2D angle (camera y is up, image y is down).
+    roll = Math.atan2(-m[1], Math.hypot(m[0], m[2])) * DEG;
   } else {
     const side = Math.abs(v.x * ex.x + v.y * ex.y) / iod;
     yaw = Math.asin(Math.min(1, side / 0.6)) * DEG;

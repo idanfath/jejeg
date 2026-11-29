@@ -140,6 +140,16 @@ describe('features', () => {
     expect(turned.yaw).toBeCloseTo(40, 0);
     expect(turned.iod / straight.iod).toBeCloseTo(1, 2);
   });
+  it('roll comes from the head pose, not the 2D eye line (turned + pitched head does not read as lean)', async () => {
+    const { extractFeatures } = await import('./features');
+    const lm = Array.from({ length: 478 }, () => ({ x: 0.5, y: 0.5 }));
+    lm[33] = lm[133] = { x: 0.45, y: 0.38 }; lm[362] = lm[263] = { x: 0.55, y: 0.42 }; // eye line tilted ~11deg in 2D
+    lm[1] = { x: 0.5, y: 0.48 };
+    const m = new Array(16).fill(0); m[0] = 1; m[5] = 1; m[10] = 1; // pose: no tilt
+    expect(Math.abs(extractFeatures({ faceLandmarks: [lm], facialTransformationMatrixes: [{ data: m }] }, 640, 480)!.roll)).toBeLessThan(0.5);
+    const t = (10 * Math.PI) / 180; m[0] = Math.cos(t); m[1] = -Math.sin(t);  // pose: tilted 10deg
+    expect(extractFeatures({ faceLandmarks: [lm], facialTransformationMatrixes: [{ data: m }] }, 640, 480)!.roll).toBeCloseTo(10, 0);
+  });
 });
 
 describe('reminders', () => {
@@ -155,6 +165,10 @@ describe('reminders', () => {
     const fired: number[] = [];
     for (let t = 1000; t <= 700_000; t += 1000) if (r.step(t, 'upright', 4, s).includes('blink')) fired.push(t);
     expect(fired).toEqual([61000, 661000]);
+  });
+  it('blink reminder can be switched off', () => {
+    const r = new ReminderScheduler(), off = { ...s, blinkReminder: false };
+    for (let t = 1000; t <= 200_000; t += 1000) expect(r.step(t, 'upright', 2, off)).not.toContain('blink');
   });
   it('null blink rate never fires', () => {
     const r = new ReminderScheduler();

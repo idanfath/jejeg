@@ -10,7 +10,7 @@ export function makeBaseline(samples: Features[], at = Date.now()): { baseline: 
   const blinkOpen = k('blink'); // median ignores the few frames caught mid-blink
   const baseline: Baseline = {
     cx: k('cx'), cy: k('cy'), iod: k('iod'), noseDrop: k('noseDrop'), roll: k('roll'), yaw: k('yaw'),
-    blinkOpen, blinkThr: Math.min(0.55, Math.max(0.35, blinkOpen + 0.3)), at,
+    blinkOpen, blinkThr: Math.min(0.55, Math.max(0.35, blinkOpen + 0.3)), at, v: 2,
   };
   const warnings: string[] = [];
   if (baseline.yaw > 35) warnings.push('side');

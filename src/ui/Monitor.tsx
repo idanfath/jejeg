@@ -50,7 +50,7 @@ export function Monitor() {
             <button className="btn" onClick={() => navigate('/setup?step=zero')}>Kalibrasi ulang</button>
           </div>
           {/* <LastReminder s={s} /> */}
-          {s.monitoring && <NotifyWarning />}
+          {s.monitoring && s.settings.notify && <NotifyWarning />}
           {live && s.state === 'slouch' && !s.offFrame && s.outSince && Date.now() - s.outSince > 3 * 60_000 && (
             <p className="mt-4 max-w-md text-[15px]">Bungkuk terus lebih dari 3 menit. Kalau kamera atau kursimu bergeser, <button className="link" onClick={() => navigate('/setup?step=zero')}>kalibrasi ulang</button>.</p>
           )}

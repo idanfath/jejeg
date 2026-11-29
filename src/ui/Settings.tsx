@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CHIMES, chime, playVoice, unlockAudio } from '../engine/audio';
 import { PERSONAS, coverage, type VoiceLang } from '../engine/voices';
 import { engine } from '../engine/engine';
+import { askNotify, notifyPermission, type NotifyPermission } from '../engine/notify';
 import { navigate } from '../router';
 import type { Settings as S } from '../engine/types';
 import { useEngine } from './useEngine';
@@ -33,14 +34,18 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
           <Seg value={s.settings.sensitivity} onChange={(v) => set({ sensitivity: v })} options={[[0.75, 'Longgar'], [1, 'Sedang'], [1.35, 'Ketat']]} />
         </Field>
         <Field label="Waktu tunggu" hint="Pengingat baru muncul kalau kamu bungkuk lebih lama dari ini.">
-          <Seg value={s.settings.slouchDelaySec} onChange={(v) => set({ slouchDelaySec: v })} options={[[15, '15 detik'], [30, '30 detik'], [60, '1 menit'], [120, '2 menit']]} />
+          <Seg value={s.settings.slouchDelaySec} onChange={(v) => set({ slouchDelaySec: v })} options={[[8, '8 detik'], [15, '15 detik'], [30, '30 detik'], [60, '1 menit'], [120, '2 menit']]} />
         </Field>
-        <Field label="Batas kedip" hint="Biasanya orang berkedip 15–20 kali per menit. Saat menatap layar, angkanya bisa turun jauh.">
-          <Seg value={s.settings.lowBlinkPerMin} onChange={(v) => set({ lowBlinkPerMin: v })} options={[[6, '6 / menit'], [8, '8 / menit'], [10, '10 / menit']]} />
-        </Field>
+        <Toggle label="Pengingat kedip" hint="Matikan kalau kamera ada di samping. Dari sudut miring, kedipan sering tidak terbaca dengan tepat." value={s.settings.blinkReminder} onChange={(v) => set({ blinkReminder: v })} />
+        {s.settings.blinkReminder && (
+          <Sub label="Ingatkan kalau kedipan di bawah">
+            <Seg value={s.settings.lowBlinkPerMin} onChange={(v) => set({ lowBlinkPerMin: v })} options={[[6, '6 / menit'], [8, '8 / menit'], [10, '10 / menit']]} />
+            <p className="mt-2 text-sm text-ink-2">Biasanya orang berkedip 15–20 kali per menit. Saat menatap layar, angkanya bisa turun jauh.</p>
+          </Sub>
+        )}
         <Toggle label="Istirahat mata 20-20-20" hint="Tiap 20 menit di depan layar, lihat benda sejauh 6 meter selama 20 detik." value={s.settings.twenty} onChange={(v) => set({ twenty: v })} />
 
-        <Field label="Pengingat" hint="Dengan suara, isi pengingat langsung terdengar tanpa perlu melihat layar.">
+        <Field label="Bunyi pengingat" hint="Dengan suara, isi pengingat langsung terdengar tanpa perlu melihat layar.">
           <Seg value={s.settings.sound} onChange={(v) => { unlockAudio(); set({ sound: v }); }} options={[['voice', 'Suara'], ['chime', 'Nada'], ['off', 'Senyap']]} />
 
           {s.settings.sound === 'voice' && <VoicePicker />}
@@ -67,6 +72,8 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
             </Sub>
           )}
         </Field>
+
+        <NotifyToggle />
 
         <div className="mt-10 space-y-3 border-t-2 border-ink pt-6">
           <button className="btn w-full justify-center" onClick={() => { onClose(); navigate('/setup?step=zero'); }}>Kalibrasi ulang</button>
@@ -118,6 +125,23 @@ function Toggle({ label, hint, value, onChange }: { label: string; hint?: string
         <span className={`absolute top-0.5 h-5 w-5 rounded-full border-2 border-[#1C1B19] bg-[#F6F8E4] transition-[left] ${value ? 'left-[22px]' : 'left-0.5'}`} />
       </button>
     </div>
+  );
+}
+
+function NotifyToggle() {
+  const s = useEngine();
+  const [perm, setPerm] = useState<NotifyPermission>(notifyPermission());
+  const on = s.settings.notify;
+  return (
+    <>
+      <Toggle label="Notifikasi" hint="Pengingat juga muncul sebagai notifikasi desktop, jadi tetap terlihat walau kamu sedang di aplikasi lain."
+        value={on} onChange={async (v) => {
+          engine.setSettings({ notify: v });
+          if (v && perm === 'default') setPerm(await askNotify());
+        }} />
+      {on && perm === 'denied' && <p className="mt-2 text-sm text-red">Notifikasi diblokir browser. Izinkan lewat ikon gembok di address bar.</p>}
+      {on && perm === 'unsupported' && <p className="mt-2 text-sm text-ink-2">Browser ini tidak mendukung notifikasi.</p>}
+    </>
   );
 }
 
