@@ -1,0 +1,32 @@
+// Per-frame measurements taken from one FaceLandmarker result. Pixel units unless noted.
+export interface Features {
+  cx: number; cy: number;   // midpoint between the eyes (px)
+  iod: number;              // inter-ocular distance (px): the scale unit for everything else
+  noseDrop: number;         // nose tip below the eye line, in iod units (grows when the head pitches down)
+  roll: number;             // eye-line angle (deg)
+  yaw: number;              // |head turn| (deg), only used to decide whether blinks are readable
+  blink: number;            // avg(eyeBlinkLeft, eyeBlinkRight), 0..1
+  box: [number, number, number, number]; // face bbox, normalised 0..1 (x, y, w, h)
+}
+
+export interface Baseline {
+  cx: number; cy: number; iod: number; noseDrop: number; roll: number; yaw: number;
+  blinkOpen: number; blinkThr: number; at: number;
+}
+
+export type PostureState = 'upright' | 'slouch' | 'lean' | 'absent';
+export type Mode = 'B' | 'B+audio' | 'A+audio' | 'paused';
+
+export interface Deviation { slump: number; lean: number } // 1.0 = at the threshold ring
+
+export interface Settings {
+  sensitivity: 0.75 | 1 | 1.35;
+  slouchDelaySec: number;
+  lowBlinkPerMin: number;
+  sound: boolean;
+  twenty: boolean;
+}
+
+export const DEFAULT_SETTINGS: Settings = { sensitivity: 1, slouchDelaySec: 30, lowBlinkPerMin: 8, sound: true, twenty: true };
+
+export const BLINK_MAX_YAW = 35; // deg; beyond this one eye is foreshortened and blink scores are unreliable

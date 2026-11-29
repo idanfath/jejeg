@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest';
+import { FallbackMachine } from './fallback';
+import { BlinkCounter, BlinkRate } from './blink';
+import { PostureTracker, deviation, makeBaseline } from './posture';
+import { ReminderScheduler } from './reminders';
+import { DEFAULT_SETTINGS, type Features } from './types';
+
+const F = (o: Partial<Features> = {}): Features => ({ cx: 320, cy: 200, iod: 60, noseDrop: 0.6, roll: 0, yaw: 5, blink: 0.1, box: [0.3, 0.2, 0.3, 0.4], ...o });
+
+describe('FallbackMachine', () => {
+  const run = (m: FallbackMachine, from: number, to: number, k: Partial<Parameters<FallbackMachine['step']>[0]>) => {
+    const out = [];
+    for (let t = from; t <= to; t += 1000) { const tr = m.step({ t, hidden: true, workerFps: 10, mainHz: 5, ...k }); if (tr) out.push({ t, ...tr }); }
+    return out;
+  };
+  it('stays in B while the worker keeps up', () => {
+    const m = new FallbackMachine();
+    expect(run(m, 1000, 60000, { workerFps: 9.8 })).toEqual([]);
+  });
+  it('escalates B -> B+audio -> A+audio -> paused, and recovers on visible', () => {
+    const m = new FallbackMachine();
+    const a = run(m, 1000, 7000, { workerFps: 1 });
+    expect(a.map((x) => x.to)).toEqual(['B+audio']);
+    expect(a[0].t).toBe(6000); // 5 s of low fps
+    const b = run(m, 8000, 17000, { workerFps: 1 });
+    expect(b.map((x) => [x.t, x.to])).toEqual([[16000, 'A+audio']]);
+    const c = run(m, 18000, 30000, { workerFps: 0, mainHz: 1 });
+    expect(c.map((x) => x.to)).toEqual(['paused']);
+    expect(m.step({ t: 31000, hidden: false, workerFps: 0, mainHz: 0 })?.to).toBe('B');
+  });
+  it('a brief fps dip does not trigger audio', () => {
+    const m = new FallbackMachine();
+    expect(run(m, 1000, 4000, { workerFps: 2 })).toEqual([]);
+    expect(run(m, 5000, 20000, { workerFps: 10 })).toEqual([]);
+  });
+  it('B+audio that recovers stays there', () => {
+    const m = new FallbackMachine();
+    run(m, 1000, 6000, { workerFps: 1 });
+    expect(run(m, 7000, 40000, { workerFps: 10 })).toEqual([]);
+    expect(m.mode).toBe('B+audio');
+  });
+  it('freeze pauses A+audio immediately', () => {
+    const m = new FallbackMachine();
+    run(m, 1000, 16000, { workerFps: 0 });
+    expect(m.mode).toBe('A+audio');
+    expect(m.step({ t: 17000, hidden: true, workerFps: 0, mainHz: 5, frozen: true })?.to).toBe('paused');
+  });
+});
+
+describe('blink', () => {
+  it('counts falling edges only', () => {
+    const c = new BlinkCounter(0.5);
+    const n = [0.1, 0.6, 0.7, 0.2, 0.1, 0.55, 0.3, 0.6].reduce((s, x) => s + c.update(x), 0);
+    expect(n).toBe(2);
+  });
+  it('rate is null until enough readable time, then per minute', () => {
+    const r = new BlinkRate(60, 20);
+    for (let t = 0; t < 10000; t += 1000) r.add(t, 1000, 1);
+    expect(r.rate(10000)).toBeNull();
+    for (let t = 10000; t < 30000; t += 1000) r.add(t, 1000, t % 4000 === 0 ? 1 : 0);
+    expect(r.rate(30000)).toBeCloseTo((10 + 5) / 30 * 60, 0);
+  });
+  it('unreadable time does not count as zero blinks', () => {
+    const r = new BlinkRate(60, 20);
+    for (let t = 0; t < 30000; t += 1000) r.add(t, 1000, t % 5000 === 0 ? 1 : 0);
+    for (let t = 30000; t < 59000; t += 1000) r.add(t, 0, 0); // head turned away
+    expect(r.rate(59000)).toBeCloseTo(12, 0);
+  });
+});
+
+describe('posture', () => {
+  const base = makeBaseline(Array.from({ length: 30 }, (_, i) => F({ blink: i === 5 ? 0.8 : 0.1 })))!.baseline;
+  it('baseline uses medians and calibrates the blink threshold', () => {
+    expect(base.cy).toBe(200);
+    expect(base.blinkOpen).toBeCloseTo(0.1);
+    expect(base.blinkThr).toBeCloseTo(0.4);
+  });
+  it('warns when the camera is far to the side', () => {
+    expect(makeBaseline(Array.from({ length: 20 }, () => F({ yaw: 45 })))!.warnings).toContain('side');
+  });
+  it('yaw alone is not slouching', () => {
+    const d = deviation(F({ yaw: 40 }), base);
+    expect(Math.abs(d.slump)).toBeLessThan(0.01);
+    expect(Math.abs(d.lean)).toBeLessThan(0.01);
+  });
+  it('head lower + closer = slump; roll = lean', () => {
+    expect(deviation(F({ cy: 200 + 0.35 * 60, iod: 66, noseDrop: 0.65 }), base).slump).toBeGreaterThan(1);
+    expect(deviation(F({ roll: 15 }), base).lean).toBeGreaterThan(1);
+  });
+  it('hysteresis: enters above 1, leaves below 0.75', () => {
+    const p = new PostureTracker();
+    let t = 0;
+    const feed = (slump: number, secs: number) => { for (let i = 0; i < secs * 10; i++) p.update((t += 100), { slump, lean: 0 }); return p.state; };
+    expect(feed(0.2, 2)).toBe('upright');
+    expect(feed(1.3, 5)).toBe('slouch');
+    expect(feed(0.85, 5)).toBe('slouch');
+    expect(feed(0.5, 5)).toBe('upright');
+    expect(feed(NaN, 0)).toBe('upright');
+    expect(p.update(t + 100, null)).toBe('absent');
+  });
+  it('a sudden steady jump flags camera moved; a gradual slouch does not', () => {
+    const p = new PostureTracker();
+    let t = 0;
+    for (let i = 0; i < 20; i++) p.update((t += 100), { slump: 0.1, lean: 0 });
+    for (let i = 0; i < 100; i++) p.update((t += 100), { slump: 3, lean: 0.2 });
+    expect(p.cameraMoved).toBe(true);
+
+    const q = new PostureTracker();
+    t = 0;
+    for (let i = 0; i < 300; i++) q.update((t += 100), { slump: Math.min(3, i / 60), lean: 0 });
+    expect(q.cameraMoved).toBe(false);
+  });
+});
+
+describe('reminders', () => {
+  const s = { ...DEFAULT_SETTINGS, slouchDelaySec: 30 };
+  it('slouch fires after the delay, once per episode, then every 5 min', () => {
+    const r = new ReminderScheduler();
+    const fired: number[] = [];
+    for (let t = 1000; t <= 400_000; t += 1000) if (r.step(t, 'slouch', 15, s).includes('slouch')) fired.push(t);
+    expect(fired).toEqual([31000, 331000]);
+  });
+  it('low blink needs a sustained minute and has a cooldown', () => {
+    const r = new ReminderScheduler();
+    const fired: number[] = [];
+    for (let t = 1000; t <= 700_000; t += 1000) if (r.step(t, 'upright', 4, s).includes('blink')) fired.push(t);
+    expect(fired).toEqual([61000, 661000]);
+  });
+  it('null blink rate never fires', () => {
+    const r = new ReminderScheduler();
+    for (let t = 1000; t <= 200_000; t += 1000) expect(r.step(t, 'upright', null, s)).not.toContain('blink');
+  });
+  it('20-20-20 every 20 min of screen time; a 5 min absence resets it', () => {
+    const r = new ReminderScheduler();
+    let n = 0;
+    for (let t = 1000; t <= 1_201_000; t += 1000) n += +r.step(t, 'upright', 15, s).includes('twenty');
+    expect(n).toBe(1);
+    for (let t = 1_202_000; t <= 1_800_000; t += 1000) r.step(t, 'upright', 15, s);
+    for (let t = 1_801_000; t <= 2_200_000; t += 1000) r.step(t, 'absent', null, s);
+    expect(r.nextBreakIn()).toBe(1_200_000);
+  });
+});

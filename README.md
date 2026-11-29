@@ -1,0 +1,38 @@
+# Jejeg
+
+A spirit level for your back. Jejeg watches head position and blink rate through the webcam, entirely in the browser,
+and reminds you when you slouch, stop blinking, or have been staring at the screen for 20 minutes.
+No account, no server, nothing uploaded. Desktop Chrome/Edge only.
+
+## Run
+
+```sh
+npm install
+npm run dev        # copies MediaPipe WASM to public/wasm and downloads the face model once
+npm test           # unit tests for the fallback state machine, posture, blink and reminder logic
+npm run build      # static site in dist/ (Vercel: vercel.json has the SPA rewrites)
+```
+
+End-to-end with a fake camera (needs Chrome and a `.y4m` video of a face):
+
+```sh
+npm run build && npx vite preview --port 4173 &
+node scripts/e2e.mjs http://localhost:4173 face.y4m e2e-out
+```
+
+## How it works
+
+- **Detection** runs in a module worker: `MediaStreamTrackProcessor` frames → MediaPipe FaceLandmarker at 10 fps
+  (`src/engine/worker.ts`). Worker timers are not throttled in hidden tabs, so its 1 s stats message is the app heartbeat.
+- **Posture** is relative to a calibrated zero ("Set nol"), so the camera does not have to face you
+  (`src/engine/posture.ts`). Slump = head lower in frame + closer to the camera + pitched down. Lean = roll.
+  Yaw is ignored, so looking at a second screen is not slouching. A sudden, steady jump is treated as
+  "camera moved" and asks for a new zero instead of reporting a slouch.
+- **Blinks** are counted only while the face is turned less than 35° from the camera; otherwise the rate shows "—"
+  instead of a false low number. The blink threshold is calibrated per user.
+- **Background fallback** (`src/engine/fallback.ts`), decided in Fase 0:
+  B (worker) → B+audio (inaudible tone exempts the tab from throttling) when the worker drops below 8 fps for 5 s while hidden
+  → A+audio (main-thread loop, blink counting off) after 10 s more → paused with one notification.
+  Becoming visible returns to B. Mode changes are logged to `localStorage` (`jejeg.modelog`).
+- **Storage**: `localStorage` only — settings, the zero, and per-day totals plus a per-minute timeline (30 days kept).
+- **Offline**: `public/sw.js` caches the 14 MB WASM + model after the first load.

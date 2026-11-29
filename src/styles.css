@@ -1,0 +1,60 @@
+@import '@fontsource-variable/archivo/wdth.css';
+@import 'tailwindcss';
+
+/* Tokens. Aluminium body, level fluid, tape yellow/red. Red means slouching and nothing else. */
+:root {
+  --bg: #D9DCDE;          /* aluminium */
+  --bg-2: #CDD1D4;
+  --ink: #1C1B19;         /* tinta */
+  --ink-2: #4A4D50;
+  --rule: #1C1B1933;
+  --fluid: #CFE33B;       /* cairan */
+  --bubble: #F6F8E4;
+  --tape: #F2B705;        /* kuning meteran */
+  --red: #D7261E;         /* merah meteran */
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #3B4046; --bg-2: #33373C; --ink: #E4E6E7; --ink-2: #A9AEB2; --rule: #E4E6E733;
+    --bubble: #F6F8E4; --red: #FF5A4E; color-scheme: dark;
+  }
+}
+:root[data-theme='dark'] {
+  --bg: #3B4046; --bg-2: #33373C; --ink: #E4E6E7; --ink-2: #A9AEB2; --rule: #E4E6E733;
+  --bubble: #F6F8E4; --red: #FF5A4E; color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-rule: var(--rule);
+  --color-fluid: var(--fluid);
+  --color-tape: var(--tape);
+  --color-red: var(--red);
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+}
+
+html, body { background: var(--bg); color: var(--ink); }
+body { font-family: var(--font-sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+
+/* Condensed heavy for the one status word; everything else runs at normal width. */
+.word { font-stretch: 62%; font-weight: 860; line-height: 0.82; letter-spacing: -0.01em; }
+.narrow { font-stretch: 75%; }
+.wide { font-stretch: 112%; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.7rem 1.1rem; border-radius: 999px;
+  font-weight: 620; border: 2px solid var(--ink); color: var(--ink); background: transparent; cursor: pointer;
+  transition: background-color 120ms, color 120ms;
+}
+.btn:hover { background: color-mix(in oklab, var(--ink) 8%, transparent); }
+.btn-solid { background: var(--ink); color: var(--bg); }
+.btn-solid:hover { background: color-mix(in oklab, var(--ink) 85%, var(--bg)); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn:focus-visible, a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--fluid); outline-offset: 2px; }
+.link { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

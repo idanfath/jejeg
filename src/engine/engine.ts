@@ -1,0 +1,311 @@
+// The detection engine lives outside React, so navigating between pages never interrupts it.
+import { startQuietTone, tok } from './audio';
+import { BlinkCounter, BlinkRate } from './blink';
+import { FallbackMachine, type Transition } from './fallback';
+import { drawFavicon } from './favicon';
+import type { startMainLoop } from './mainLoop';
+import { notify } from './notify';
+import { PostureTracker, deviation, makeBaseline } from './posture';
+import { ReminderScheduler, type ReminderKind } from './reminders';
+import { DayRecorder, type DayStats } from './stats';
+import { load, loadBaseline, loadSettings, save, saveBaseline, saveSettings, wipeAll } from './storage';
+import { BLINK_MAX_YAW, type Baseline, type Deviation, type Features, type Mode, type PostureState, type Settings } from './types';
+
+export type CameraState = 'off' | 'starting' | 'on' | 'denied' | 'error';
+
+export interface Snapshot {
+  camera: CameraState;
+  cameraError: string | null;
+  model: 'idle' | 'loading' | 'ready' | 'error';
+  monitoring: boolean;
+  userPaused: boolean;
+  mode: Mode;
+  state: PostureState;
+  face: boolean;
+  blinkRate: number | null;
+  cameraMoved: boolean;
+  baseline: Baseline | null;
+  settings: Settings;
+  nextBreakMs: number;
+  today: DayStats;
+  outSince: number | null;
+}
+
+export interface ModeLogEntry { t: number; from: Mode; to: Mode; reason: string; fps: number; visibility: string; ua: string }
+
+const WORDS: Record<PostureState, string> = { upright: 'Tegak', slouch: 'Bungkuk', lean: 'Miring', absent: 'Tidak terlihat' };
+
+const MESSAGES: Record<ReminderKind | 'paused' | 'moved', [string, string]> = {
+  slouch: ['Punggung turun', 'Kepalamu sudah di bawah titik nol cukup lama. Tegakkan lagi.'],
+  lean: ['Badan miring', 'Kembalikan kepala ke tengah.'],
+  blink: ['Kedipanmu jarang', 'Kedip pelan beberapa kali. Mata kering kalau terlalu lama menatap.'],
+  twenty: ['20-20-20', 'Lihat sesuatu sejauh 6 meter selama 20 detik.'],
+  paused: ['Jejeg berhenti memantau', 'Browser menahan tab ini. Buka tabnya lagi untuk melanjutkan.'],
+  moved: ['Kamera berpindah?', 'Posisinya berubah tiba-tiba. Buka Jejeg dan set ulang nol.'],
+};
+
+class Engine {
+  /** Mutable, read by the level's animation frame loop (no React re-render per frame). */
+  live = { dev: null as Deviation | null, face: false, box: null as Features['box'] | null, blinkTimes: [] as number[], yaw: 0 };
+
+  private snap: Snapshot;
+  private listeners = new Set<() => void>();
+  private stream: MediaStream | null = null;
+  private video: HTMLVideoElement | null = null;
+  private worker: Worker | null = null;
+  private loop: ReturnType<typeof startMainLoop> | null = null;
+  private stopTone: (() => void) | null = null;
+
+  private posture = new PostureTracker();
+  private counter = new BlinkCounter();
+  private rate = new BlinkRate();
+  private fallback = new FallbackMachine();
+  private reminders = new ReminderScheduler();
+  private rec = new DayRecorder();
+
+  private lastFrameAt = 0;
+  private lastTick = 0;
+  private workerFps = 0;
+  private workerStatsAt = 0;
+  private frozen = false;
+  private tickBlinks = 0;
+  private tickValidMs = 0;
+  private lastEmit = 0;
+  private movedNotified = false;
+  private calib: { until: number; samples: Features[]; total: number } | null = null;
+  modeLog: ModeLogEntry[] = load<ModeLogEntry[]>('modelog', []);
+
+  constructor() {
+    const baseline = loadBaseline();
+    const settings = loadSettings();
+    this.counter.threshold = baseline?.blinkThr ?? 0.5;
+    this.snap = {
+      camera: 'off', cameraError: null, model: 'idle', monitoring: false, userPaused: false, mode: 'B', state: 'absent', face: false,
+      blinkRate: null, cameraMoved: false, baseline, settings, nextBreakMs: this.reminders.nextBreakIn(), today: { ...this.rec.day }, outSince: null,
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => this.tick(Date.now(), true));
+      document.addEventListener('freeze', () => { this.frozen = true; this.tick(Date.now(), true); });
+      document.addEventListener('resume', () => { this.frozen = false; });
+      window.addEventListener('pagehide', () => this.rec.flush());
+      setInterval(() => this.tick(Date.now()), 1000); // backup heartbeat; the worker's is primary
+      drawFavicon('off');
+    }
+  }
+
+  // ---- store for useSyncExternalStore ----
+  subscribe = (fn: () => void) => { this.listeners.add(fn); return () => this.listeners.delete(fn); };
+  getSnapshot = () => this.snap;
+  private set(p: Partial<Snapshot>) { this.snap = { ...this.snap, ...p }; this.lastEmit = Date.now(); this.listeners.forEach((f) => f()); }
+
+  get mediaStream() { return this.stream; }
+
+  // ---- camera + pipeline ----
+  async startCamera(): Promise<boolean> {
+    if (this.stream?.active) return true;
+    this.set({ camera: 'starting', cameraError: null });
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }, audio: false });
+    } catch (e) {
+      const err = e as DOMException;
+      this.set({ camera: err.name === 'NotAllowedError' ? 'denied' : 'error', cameraError: err.message || err.name });
+      return false;
+    }
+    const track = this.stream.getVideoTracks()[0];
+    track.addEventListener('ended', () => { this.teardown(); this.set({ camera: 'error', cameraError: 'Kamera terputus.' }); });
+    const v = Object.assign(document.createElement('video'), { muted: true, playsInline: true, autoplay: true, srcObject: this.stream });
+    v.setAttribute('aria-hidden', 'true');
+    v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+    document.body.appendChild(v);
+    v.play().catch(() => {});
+    this.video = v;
+    this.set({ camera: 'on' });
+    this.startWorker();
+    return true;
+  }
+
+  private startWorker() {
+    if (this.worker || !this.stream) return;
+    this.set({ model: 'loading' });
+    const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = (ev) => {
+      const m = ev.data;
+      if (m.type === 'frame') this.onFrame(m.t, m.f);
+      else if (m.type === 'stats') { this.workerFps = m.fps; this.workerStatsAt = Date.now(); this.tick(m.t); }
+      else if (m.type === 'ready') this.set({ model: 'ready' });
+      else if (m.type === 'error') this.set({ model: 'error', cameraError: m.message });
+    };
+    w.onerror = (e) => this.set({ model: 'error', cameraError: e.message || 'worker error' });
+    const track = this.stream.getVideoTracks()[0].clone();
+    const MSTP = (globalThis as any).MediaStreamTrackProcessor;
+    if (MSTP) { const readable = new MSTP({ track }).readable; w.postMessage({ type: 'start', readable, fps: 10 }, [readable]); }
+    else w.postMessage({ type: 'start', track, fps: 10 }, [track as unknown as Transferable]);
+    this.worker = w;
+  }
+
+  private teardown() {
+    this.loop?.stop(); this.loop = null;
+    this.stopTone?.(); this.stopTone = null;
+    this.worker?.postMessage({ type: 'stop' });
+    const w = this.worker; setTimeout(() => w?.terminate(), 300);
+    this.worker = null;
+    this.stream?.getTracks().forEach((t) => t.stop()); this.stream = null;
+    this.video?.remove(); this.video = null;
+    this.fallback = new FallbackMachine();
+    this.live.dev = null; this.live.face = false; this.live.box = null;
+    this.set({ camera: 'off', model: 'idle', monitoring: false, mode: 'B', state: 'absent', face: false });
+  }
+
+  // ---- calibration: "set the zero" ----
+  calibrate(ms = 5000, onProgress?: (p: number) => void): Promise<{ baseline: Baseline; warnings: string[] } | { error: 'noface' }> {
+    return new Promise((resolve) => {
+      const start = Date.now();
+      this.calib = { until: start + ms, samples: [], total: 0 };
+      const iv = setInterval(() => {
+        const now = Date.now();
+        onProgress?.(Math.min(1, (now - start) / ms));
+        if (now < start + ms) return;
+        clearInterval(iv);
+        const c = this.calib!;
+        this.calib = null;
+        const made = c.samples.length >= Math.max(10, c.total * 0.6) ? makeBaseline(c.samples) : null;
+        if (!made) return resolve({ error: 'noface' });
+        this.applyBaseline(made.baseline);
+        resolve(made);
+      }, 100);
+    });
+  }
+
+  private applyBaseline(b: Baseline | null) {
+    saveBaseline(b);
+    this.counter = new BlinkCounter(b?.blinkThr ?? 0.5);
+    this.rate.reset();
+    this.posture.reset();
+    this.movedNotified = false;
+    this.set({ baseline: b, cameraMoved: false });
+  }
+
+  // ---- monitoring ----
+  async startMonitoring() {
+    if (!this.snap.baseline) return false;
+    if (!(await this.startCamera())) return false;
+    this.set({ monitoring: true, userPaused: false });
+    return true;
+  }
+  setPaused(p: boolean) {
+    this.worker?.postMessage({ type: p ? 'pause' : 'resume' });
+    if (p) { this.loop?.stop(); this.loop = null; this.stopTone?.(); this.stopTone = null; this.fallback = new FallbackMachine(); this.posture.update(Date.now(), null); }
+    this.set({ userPaused: p, mode: 'B', state: p ? 'absent' : this.snap.state });
+    this.updateChrome();
+  }
+  stopAll() { this.rec.flush(); this.teardown(); this.updateChrome(); }
+
+  setSettings(p: Partial<Settings>) { const s = { ...this.snap.settings, ...p }; saveSettings(s); this.set({ settings: s }); }
+  dismissCameraMoved() { this.posture.cameraMoved = false; this.movedNotified = false; this.set({ cameraMoved: false }); }
+  wipe() { this.stopAll(); wipeAll(); this.rec = new DayRecorder(); this.modeLog = []; this.applyBaseline(null); this.set({ settings: loadSettings(), today: { ...this.rec.day } }); }
+
+  // ---- per frame (~10 Hz in B, ~5 Hz in A) ----
+  private onFrame(t: number, f: Features | null) {
+    const dtMs = this.lastFrameAt ? Math.min(500, Math.max(0, t - this.lastFrameAt)) : 0;
+    this.lastFrameAt = t;
+    this.live.face = !!f;
+    this.live.box = f?.box ?? null;
+    this.live.yaw = f?.yaw ?? 0;
+    if (this.calib) { this.calib.total++; if (f) this.calib.samples.push(f); }
+
+    const b = this.snap.baseline;
+    if (!b || this.snap.userPaused) { this.live.dev = null; if (this.snap.face !== !!f) this.set({ face: !!f }); return; }
+
+    const state = this.posture.update(t, f ? deviation(f, b, this.snap.settings.sensitivity) : null);
+    this.live.dev = this.posture.smooth;
+
+    const readable = !!f && f.yaw < BLINK_MAX_YAW && this.fallback.mode !== 'A+audio';
+    if (readable) {
+      const blinked = this.counter.update(f!.blink);
+      if (blinked) { this.live.blinkTimes.push(t); if (this.live.blinkTimes.length > 60) this.live.blinkTimes.shift(); }
+      this.rate.add(t, dtMs, blinked);
+      this.tickBlinks += blinked; this.tickValidMs += dtMs;
+    } else { this.counter.reset(); this.rate.add(t, 0, 0); }
+
+    if (state !== this.snap.state || !!f !== this.snap.face || Date.now() - this.lastEmit > 500) {
+      this.set({ state, face: !!f, outSince: state === 'slouch' || state === 'lean' ? (this.snap.outSince ?? t) : null });
+      this.updateChrome();
+    }
+  }
+
+  // ---- 1 Hz heartbeat: fallback, stats, reminders ----
+  private tick(t: number, force = false) {
+    if (!force && t - this.lastTick < 900) return;
+    const dtSec = this.lastTick ? Math.min(5, (t - this.lastTick) / 1000) : 1;
+    this.lastTick = t;
+    const s = this.snap;
+    if (!s.monitoring || s.userPaused) { this.updateChrome(); return; }
+
+    const hidden = document.visibilityState === 'hidden';
+    const fps = Date.now() - this.workerStatsAt > 3000 ? 0 : this.workerFps;
+    const tr = this.fallback.step({ t, hidden, workerFps: fps, mainHz: this.loop?.hz() ?? 0, frozen: this.frozen });
+    if (tr) this.applyMode(tr, fps);
+
+    if (this.fallback.mode === 'paused' || !s.baseline) { this.updateChrome(); return; }
+    if (t - this.lastFrameAt > 2000) this.posture.update(t, null);
+    const moved = this.posture.cameraMoved;
+    const state = moved ? 'absent' : this.posture.state;
+    const blinkRate = this.fallback.mode === 'A+audio' ? null : this.rate.rate(t);
+
+    this.rec.add(new Date(t), state, dtSec, this.tickBlinks, this.tickValidMs / 1000);
+    this.tickBlinks = 0; this.tickValidMs = 0;
+    for (const k of this.reminders.step(t, state, blinkRate, s.settings)) this.fire(k);
+    if (moved && !this.movedNotified) { this.movedNotified = true; this.fire('moved'); }
+
+    this.set({ blinkRate, cameraMoved: moved, nextBreakMs: this.reminders.nextBreakIn(), today: { ...this.rec.day }, state: this.posture.state });
+    this.updateChrome();
+  }
+
+  private applyMode(tr: Transition, fps: number) {
+    const entry: ModeLogEntry = { t: Date.now(), ...tr, fps: +fps.toFixed(1), visibility: document.visibilityState, ua: navigator.userAgent };
+    this.modeLog = [...this.modeLog.slice(-99), entry];
+    save('modelog', this.modeLog);
+    console.info('[jejeg] mode', tr.from, '->', tr.to, tr.reason);
+    if (tr.to === 'B') {
+      this.stopTone?.(); this.stopTone = null;
+      this.loop?.stop(); this.loop = null;
+      this.worker?.postMessage({ type: 'resume' });
+    } else if (tr.to === 'B+audio') {
+      this.stopTone ??= startQuietTone();
+    } else if (tr.to === 'A+audio') {
+      this.stopTone ??= startQuietTone();
+      this.worker?.postMessage({ type: 'pause' });
+      // Loaded on demand: keeps the main-thread copy of MediaPipe out of the initial bundle.
+      import('./mainLoop').then(({ startMainLoop }) => {
+        if (this.fallback.mode === 'A+audio' && this.video && !this.loop) this.loop = startMainLoop(this.video, (t, f) => this.onFrame(t, f));
+      });
+    } else if (tr.to === 'paused') {
+      this.loop?.stop(); this.loop = null;
+      this.stopTone?.(); this.stopTone = null;
+      this.worker?.postMessage({ type: 'pause' });
+      this.fire('paused');
+    }
+    this.set({ mode: tr.to });
+  }
+
+  private fire(kind: ReminderKind | 'paused' | 'moved') {
+    const [title, body] = MESSAGES[kind];
+    notify(title, body, 'jejeg-' + kind);
+    if (this.snap.settings.sound && kind !== 'paused') tok();
+    if (kind === 'twenty') this.rec.addBreak();
+  }
+
+  /** Tab title + favicon carry the status into the tab strip. */
+  private updateChrome() {
+    const s = this.snap;
+    if (!s.monitoring) { document.title = 'Jejeg'; drawFavicon('off'); return; }
+    if (s.userPaused || this.fallback.mode === 'paused') { document.title = 'Jeda · Jejeg'; drawFavicon('paused'); return; }
+    const state = this.posture.cameraMoved ? 'absent' : this.posture.state;
+    document.title = `${this.posture.cameraMoved ? 'Kamera berpindah?' : WORDS[state]} · Jejeg`;
+    const d = this.posture.smooth;
+    drawFavicon(state, d?.lean ?? 0, -(d?.slump ?? 0));
+  }
+}
+
+export const engine = new Engine();
+export { WORDS };
