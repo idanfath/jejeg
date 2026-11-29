@@ -20,7 +20,7 @@ export function Welcome() {
     <main className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-6 sm:px-10 md:grid-cols-[1.1fr_1fr] md:pt-16">
       <div>
         {/* <p className="mb-6 text-sm text-ink-2">jejeg (Jawa): tegak lurus, pas di waterpass.</p> */}
-        <h1 className="word pb-[0.12em] text-[clamp(4.5rem,13vw,10rem)]">Duduk<br /><span className='text-fluid'>jejeg.</span></h1>
+        <h1 className="word pb-[0.12em] text-[clamp(4.5rem,13vw,10rem)]">Duduk<br /><span className='word-fluid'>jejeg.</span></h1>
         <p className="mt-8 max-w-md text-lg leading-relaxed">
           <b>Jejeg</b> memakai webcam untuk melihat posisi kepala dan seberapa sering kamu berkedip. Kalau punggung mulai turun,
           gelembungnya bergeser dan kamu dapat pengingat.

@@ -35,7 +35,7 @@ function CameraStep({ next }: { next: () => void }) {
   return (
     <section className="grid items-start gap-10 md:grid-cols-[1fr_auto]">
       <div className="max-w-md">
-        <h1 className="word text-7xl text-fluid">Kamera</h1>
+        <h1 className="word word-fluid text-7xl">Kamera</h1>
         <p className="mt-6 text-lg leading-relaxed">Jejeg perlu webcam untuk melihat posisi kepalamu.</p>
         <p className="mt-3 text-ink-2 text-sm">Kamera tidak harus tepat di depan. Di samping juga bisa, selama wajah terlihat.</p>
         <p className="mt-3 text-ink-2 text-sm">Jika wajah tidak terlihat jelas, deteksi kedipan mungkin tidak akurat.</p>
@@ -62,7 +62,7 @@ function NotifyStep({ next }: { next: () => void }) {
   const [sent, setSent] = useState(false);
   return (
     <section className="max-w-lg">
-      <h1 className="word text-7xl text-fluid">Notifikasi</h1>
+      <h1 className="word word-fluid text-7xl">Notifikasi</h1>
       <p className="mt-6 text-lg leading-relaxed">Pengingat dikirim sebagai notifikasi, jadi tetap sampai saat kamu sedang di aplikasi lain.</p>
       <div className="mt-8 flex flex-wrap gap-3">
         {perm === 'default' && <button className="btn btn-solid" onClick={async () => setPerm(await askNotify())}>Izinkan notifikasi</button>}
@@ -98,7 +98,7 @@ function ZeroStep() {
   return (
     <section className="grid items-start gap-10 md:grid-cols-[1fr_auto]">
       <div className="max-w-md">
-        <h1 className="word text-7xl text-fluid">Kalibrasi</h1>
+        <h1 className="word word-fluid text-7xl">Kalibrasi</h1>
         <p className="mt-6 text-lg leading-relaxed">Duduk tegak, lihat layar, dan berkedip seperti biasa. Jejeg merekam posisi ini selama lima detik. <b>Posisi kamu akan digunakan sebagai patokan</b>.</p>
         <p className="mt-3 text-ink-2 text-sm">Jangan bergerak selama perekaman.</p>
         <p className="mt-3 text-ink-2 text-sm">Jika nanti posisi kamera atau kursi dipindah, jalankan kalibrasi ulang.</p>
