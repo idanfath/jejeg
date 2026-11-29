@@ -35,7 +35,7 @@ export function Monitor() {
 
           <dl className="mt-10 grid max-w-lg grid-cols-3 gap-6 border-t-2 border-ink pt-4">
             <Metric label="Kedip per menit" value={live && s.blinkRate !== null ? String(Math.round(s.blinkRate)) : '—'}
-              note={live && s.blinkRate === null ? 'belum terbaca' : live && s.blinkRate !== null && s.blinkRate < s.settings.lowBlinkPerMin ? 'jarang' : undefined} />
+              note={live && s.blinkRate === null && live && s.blinkRate !== null && s.blinkRate < s.settings.lowBlinkPerMin ? 'jarang' : undefined} />
             <Metric label="Tegak hari ini" value={upPct === null ? '—' : `${upPct}%`} />
             <Metric label={s.settings.twenty ? 'Istirahat mata' : '20-20-20'} value={s.settings.twenty ? fmtClock(s.nextBreakMs) : 'mati'} note={s.settings.twenty ? 'lagi' : undefined} />
           </dl>
@@ -49,13 +49,13 @@ export function Monitor() {
             {s.camera === 'on' && <button className="btn" aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? 'Sembunyikan kamera' : 'Lihat kamera'}</button>}
             <button className="btn" onClick={() => navigate('/setup?step=zero')}>Kalibrasi ulang</button>
           </div>
-          <LastReminder s={s} />
+          {/* <LastReminder s={s} /> */}
           {s.monitoring && <NotifyWarning />}
           {live && s.state === 'slouch' && !s.offFrame && s.outSince && Date.now() - s.outSince > 3 * 60_000 && (
             <p className="mt-4 max-w-md text-[15px]">Bungkuk terus lebih dari 3 menit. Kalau kamera atau kursimu bergeser, <button className="link" onClick={() => navigate('/setup?step=zero')}>kalibrasi ulang</button>.</p>
           )}
           {s.camera === 'denied' && <p className="mt-4">Izin kamera ditolak. Izinkan lewat ikon kamera di address bar.</p>}
-          {s.monitoring && <p className="mt-8 max-w-md text-[15px] text-ink-2">Tab ini boleh disembunyikan. Jejeg tetap memantau, dan ikon tab ikut menunjukkan posisi gelembung.</p>}
+          {s.monitoring && <p className="mt-8 max-w-md text-[15px] text-ink-2">Kamu bebas untuk mengganti tab atau minimize window ini.</p>}
           {s.mode !== 'B' && s.monitoring && !s.userPaused && (
             <p className="mt-3 max-w-md text-[15px] text-ink-2">
               {s.mode === 'paused' ? 'Browser menahan tab ini, jadi pemantauan berhenti. Kembali ke tab ini untuk melanjutkan.'
@@ -65,7 +65,7 @@ export function Monitor() {
         </section>
         <section className="justify-self-center md:translate-x-4">
           <Level target={target} blinks={blinks} size={440} active={live} label={`Waterpass postur: ${word}`} />
-          <p className="mt-1 text-center text-sm text-ink-2">kedipan, satu menit terakhir</p>
+          {/* <p className="mt-1 text-center text-sm text-ink-2">kedipan, satu menit terakhir</p> */}
           {preview && s.camera === 'on' && <div className="mt-6 flex justify-center"><Preview width={260} /></div>}
         </section>
       </div>
@@ -75,7 +75,7 @@ export function Monitor() {
 
 function detail(s: ReturnType<typeof engine.getSnapshot>, live: boolean) {
   if (!s.monitoring) return s.camera === 'starting' ? 'Menyalakan kamera…' : 'Kalibrasi sudah tersimpan. Tekan mulai.';
-  if (s.userPaused) return 'Dijeda. Kamera mati dan tidak ada yang dicatat.';
+  if (s.userPaused) return 'Kamera mati dan tidak ada yang dicatat.';
   if (s.mode === 'paused') return 'Pemantauan berhenti sementara.';
   if (s.model !== 'ready') return 'Memuat model…';
   if (!live) return '';

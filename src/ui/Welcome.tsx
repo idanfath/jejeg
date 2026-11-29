@@ -19,25 +19,24 @@ export function Welcome() {
   return (
     <main className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-6 sm:px-10 md:grid-cols-[1.1fr_1fr] md:pt-16">
       <div>
-        <p className="mb-6 text-sm text-ink-2">jejeg (Jawa): tegak lurus, pas di waterpass.</p>
-        <h1 className="word pb-[0.12em] text-[clamp(4.5rem,13vw,10rem)]">Duduk<br />jejeg.</h1>
+        {/* <p className="mb-6 text-sm text-ink-2">jejeg (Jawa): tegak lurus, pas di waterpass.</p> */}
+        <h1 className="word pb-[0.12em] text-[clamp(4.5rem,13vw,10rem)]">Duduk<br /><span className='text-fluid'>jejeg.</span></h1>
         <p className="mt-8 max-w-md text-lg leading-relaxed">
-          Jejeg memakai webcam untuk melihat posisi kepala dan seberapa sering kamu berkedip. Kalau punggung mulai turun,
+          <b>Jejeg</b> memakai webcam untuk melihat posisi kepala dan seberapa sering kamu berkedip. Kalau punggung mulai turun,
           gelembungnya bergeser dan kamu dapat pengingat.
         </p>
         <ul className="mt-6 max-w-md space-y-1 text-[15px] text-ink-2">
-          <li>Semua dihitung di browser ini. Tidak ada video atau data yang diunggah.</li>
-          <li>Tetap jalan saat tab disembunyikan.</li>
+          <li>Tidak ada video atau data yang diunggah.</li>
+          <li>Tetap jalan di background.</li>
           <li>Tanpa akun.</li>
         </ul>
         <div className="mt-10 flex flex-wrap items-center gap-4">
-          <button className="btn btn-solid text-lg" onClick={() => navigate('/setup')}>Nyalakan kamera</button>
-          <span className="text-sm text-ink-2">Gerakkan mouse. Begitu rasanya.</span>
+          <button className="btn btn-go text-lg " onClick={() => navigate('/setup')}>Nyalakan kamera</button>
         </div>
       </div>
       <div className="justify-self-center md:-mt-16 md:translate-x-6">
         <Level target={target} size={440} label="Waterpass contoh yang mengikuti gerakan mouse" />
-        <DemoCaption out={out} />
+        {/* <DemoCaption out={out} /> */}
       </div>
     </main>
   );

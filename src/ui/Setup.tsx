@@ -35,9 +35,10 @@ function CameraStep({ next }: { next: () => void }) {
   return (
     <section className="grid items-start gap-10 md:grid-cols-[1fr_auto]">
       <div className="max-w-md">
-        <h1 className="word text-7xl">Kamera</h1>
-        <p className="mt-6 text-lg leading-relaxed">Jejeg perlu webcam untuk melihat posisi kepalamu. Gambarnya diproses di perangkat ini dan tidak pernah dikirim ke mana pun.</p>
-        <p className="mt-3 text-ink-2">Kamera tidak harus tepat di depan. Laptop di samping monitor juga bisa, asal wajahmu kelihatan.</p>
+        <h1 className="word text-7xl text-fluid">Kamera</h1>
+        <p className="mt-6 text-lg leading-relaxed">Jejeg perlu webcam untuk melihat posisi kepalamu.</p>
+        <p className="mt-3 text-ink-2 text-sm">Kamera tidak harus tepat di depan. Di samping juga bisa, selama wajah terlihat.</p>
+        <p className="mt-3 text-ink-2 text-sm">Jika wajah tidak terlihat jelas, deteksi kedipan mungkin tidak akurat.</p>
         <div className="mt-8 flex flex-wrap gap-3">
           {s.camera !== 'on' && <button className="btn btn-solid" onClick={() => { unlockAudio(); engine.startCamera(); }} disabled={s.camera === 'starting'}>{s.camera === 'starting' ? 'Menunggu izin…' : 'Izinkan kamera'}</button>}
           {s.camera === 'on' && <button className="btn btn-solid" onClick={next} disabled={!ready || !s.face}>Lanjut</button>}
@@ -49,6 +50,7 @@ function CameraStep({ next }: { next: () => void }) {
           {s.model === 'error' && `Model gagal dimuat: ${s.cameraError ?? ''}`}
           {ready && (s.face ? 'Wajah terlihat.' : 'Belum ada wajah. Geser kamera atau duduk di depannya.')}
         </p>
+
       </div>
       {s.camera === 'on' && <Preview width={360} />}
     </section>
@@ -60,7 +62,7 @@ function NotifyStep({ next }: { next: () => void }) {
   const [sent, setSent] = useState(false);
   return (
     <section className="max-w-lg">
-      <h1 className="word text-7xl">Notifikasi</h1>
+      <h1 className="word text-7xl text-fluid">Notifikasi</h1>
       <p className="mt-6 text-lg leading-relaxed">Pengingat dikirim sebagai notifikasi, jadi tetap sampai saat kamu sedang di aplikasi lain.</p>
       <div className="mt-8 flex flex-wrap gap-3">
         {perm === 'default' && <button className="btn btn-solid" onClick={async () => setPerm(await askNotify())}>Izinkan notifikasi</button>}
@@ -96,11 +98,12 @@ function ZeroStep() {
   return (
     <section className="grid items-start gap-10 md:grid-cols-[1fr_auto]">
       <div className="max-w-md">
-        <h1 className="word text-7xl">Kalibrasi</h1>
-        <p className="mt-6 text-lg leading-relaxed">Duduk tegak seperti yang kamu mau, lihat layar, dan berkedip seperti biasa. Jejeg merekam posisi ini selama lima detik sebagai patokan tegakmu.</p>
-        <p className="mt-3 text-ink-2">Jangan bergerak selama perekaman. Kalau kamera atau kursi nanti dipindah, kalibrasi ulang.</p>
+        <h1 className="word text-7xl text-fluid">Kalibrasi</h1>
+        <p className="mt-6 text-lg leading-relaxed">Duduk tegak, lihat layar, dan berkedip seperti biasa. Jejeg merekam posisi ini selama lima detik. <b>Posisi kamu akan digunakan sebagai patokan</b>.</p>
+        <p className="mt-3 text-ink-2">Jangan bergerak selama perekaman.</p>
+        <p className="mt-3 text-ink-2">Jika nanti posisi kamera atau kursi dipindah, jalankan kalibrasi ulang.</p>
         <p className="word mt-6 h-16 text-6xl" aria-live="assertive">{phase === 'count' ? count : phase === 'run' ? 'Tahan' : ''}</p>
-        <div className="mt-8 flex h-8 items-end gap-[3px]" aria-hidden="true">
+        <div className="flex h-8 items-end gap-[3px]" aria-hidden="true">
           {Array.from({ length: ticks }, (_, i) => (
             <span key={i} className="w-[3px]" style={{ height: i % 10 === 0 ? 30 : i % 5 === 0 ? 22 : 14, background: i / ticks < p ? 'var(--ink)' : 'var(--rule)' }} />
           ))}

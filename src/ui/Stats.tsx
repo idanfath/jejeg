@@ -49,7 +49,6 @@ export function Stats() {
           );
         })}
       </ul>
-      <p className="mt-10 max-w-lg text-sm text-ink-2">Semua catatan ini hanya ada di browser ini. Hapus kapan saja dari Setelan.</p>
     </main>
   );
 }
@@ -112,14 +111,14 @@ function Tape({ day }: { day: DayStats }) {
         {runs}
       </svg>
       <figcaption className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-ink-2">
-        <span><Swatch c="#1C1B19" />tegak</span>
-        <span><Swatch c="#D7261E" />bungkuk atau miring</span>
-        <span><Swatch c="#1C1B19" o={0.18} />tidak di depan layar</span>
+        <span><Swatch c="#1C1B19" />Tegak</span>
+        <span><Swatch c="#D7261E" />Bungkuk atau miring</span>
+        <span><Swatch c="#1C1B19" o={0.18} />Tidak di depan layar</span>
       </figcaption>
     </figure>
   );
 }
 // legend chips are drawn on tape yellow, exactly like the track, so they read the same in dark mode
 const Swatch = ({ c, o = 1 }: { c: string; o?: number }) => (
-  <span className="mr-2 inline-block bg-tape p-[3px] align-[-2px]"><span className="block h-2 w-3" style={{ background: c, opacity: o }} /></span>
+  <span className="mr-2 inline-block bg-tape p-[2px] align-[-2px]"><span className="block h-2 w-3" style={{ background: c, opacity: o }} /></span>
 );
