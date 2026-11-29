@@ -24,16 +24,15 @@ export function makeBaseline(samples: Features[], at = Date.now()): { baseline: 
 /**
  * Deviation from the calibrated zero. Yaw is ignored on purpose (looking at a second screen is not slouching).
  * slump: head lower in frame + head closer (forward-head) + pitched down.
- * lean: sideways tilt + sideways shift of the head (leaning the body moves the head over, not only tilts it).
- * Signs follow the mirrored preview, so + lean = the head moved/tilted to the right as the user sees it.
+ * lean: sideways head tilt only. Sideways shifts are ignored: from the face alone a body leaning over looks the
+ * same as simply sitting further left or right. Sign follows the mirrored preview (+ = tilted right as seen).
  */
 export function deviation(f: Features, b: Baseline, sensitivity = 1): Deviation {
   const dy = (f.cy - b.cy) / b.iod;          // + = lower in frame
   const scale = f.iod / b.iod - 1;           // + = closer to camera
   const nd = f.noseDrop - b.noseDrop;        // + = pitched down
   const slump = (0.6 * (dy / 0.3) + 0.25 * (scale / 0.1) + 0.25 * (nd / 0.1)) * sensitivity;
-  const dx = (f.cx - b.cx) / b.iod;          // + = towards the raw frame's right = the user's left in the mirror
-  const lean = -(wrapDeg(f.roll - b.roll) / 12 + dx / 2) * sensitivity;
+  const lean = -(wrapDeg(f.roll - b.roll) / 12) * sensitivity; // roll + = raw-right eye lower = tilt to mirror-left
   return { slump, lean };
 }
 

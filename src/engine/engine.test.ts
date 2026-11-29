@@ -87,13 +87,12 @@ describe('posture', () => {
     expect(deviation(F({ cy: 200 + 0.35 * 60, iod: 66, noseDrop: 0.65 }), base).slump).toBeGreaterThan(1);
     expect(Math.abs(deviation(F({ roll: 15 }), base).lean)).toBeGreaterThan(1);
   });
-  it('lean follows the mirrored view: tilt and sideways shift to the same side add up', () => {
-    // raw frame: cx grows to the right = the user's left in the mirror; roll + = raw-right eye lower = tilt to mirror-left
-    expect(deviation(F({ roll: 15 }), base).lean).toBeLessThan(-1);
-    expect(deviation(F({ cx: 320 + 2.2 * 60 }), base).lean).toBeLessThan(-1);
-    expect(deviation(F({ cx: 320 - 2.2 * 60 }), base).lean).toBeGreaterThan(1);
-    expect(deviation(F({ roll: 6, cx: 320 + 1.0 * 60 }), base).lean).toBeLessThan(-0.9);
-    expect(deviation(F({ cx: 320 + 2.2 * 60 }), base).slump).toBeCloseTo(0, 5);
+  it('lean = head tilt in the mirrored view; sideways shift is ignored', () => {
+    expect(deviation(F({ roll: 15 }), base).lean).toBeLessThan(-1);   // raw-right eye lower = tilt to mirror-left
+    expect(deviation(F({ roll: -15 }), base).lean).toBeGreaterThan(1);
+    const shifted = deviation(F({ cx: 320 + 3 * 60 }), base);
+    expect(shifted.lean).toBeCloseTo(0, 5);
+    expect(shifted.slump).toBeCloseTo(0, 5);
   });
   it('hysteresis: enters above 1, leaves below 0.75', () => {
     const p = new PostureTracker();

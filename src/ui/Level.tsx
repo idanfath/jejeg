@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 /**
  * Round bullseye spirit level. The bubble is the head, relative to the calibrated zero.
- * Target units: 1.0 = on the threshold ring. +y = head lower (slump), +x = head leaned/moved right (mirrored view).
+ * Target units: 1.0 = on the threshold ring. +y = head lower (slump), +x = head tilted right (mirrored view).
  * Motion is a damped spring so the bubble moves like it sits in a viscous fluid.
  */
 export interface LevelTarget { x: number; y: number; on: boolean; out: boolean }
