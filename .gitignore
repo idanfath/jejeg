@@ -5,3 +5,4 @@ public/models
 e2e-out
 *.tsbuildinfo
 .vercel
+.env*
