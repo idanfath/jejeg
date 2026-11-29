@@ -17,6 +17,8 @@ export interface Snapshot {
   camera: CameraState;
   cameraError: string | null;
   model: 'idle' | 'loading' | 'ready' | 'error';
+  /** first-visit model download while model === 'loading' (bytes, bytes/s) */
+  download: { loaded: number; total: number; bps: number; since: number } | null;
   monitoring: boolean;
   userPaused: boolean;
   mode: Mode;
@@ -88,7 +90,7 @@ class Engine {
     setVoice(settings.voiceLang, settings.persona[settings.voiceLang]);
     this.counter.threshold = baseline?.blinkThr ?? 0.5;
     this.snap = {
-      camera: 'off', cameraError: null, model: 'idle', monitoring: false, userPaused: false, mode: 'B', state: 'absent', face: false,
+      camera: 'off', cameraError: null, model: 'idle', download: null, monitoring: false, userPaused: false, mode: 'B', state: 'absent', face: false,
       blinkRate: null, offFrame: false, lastReminder: null, baseline, settings, nextBreakMs: this.reminders.nextBreakIn(), today: { ...this.rec.day }, outSince: null,
     };
     if (typeof document !== 'undefined') {
@@ -140,17 +142,24 @@ class Engine {
 
   private startWorker() {
     if (this.worker || !this.stream) return;
-    this.set({ model: 'loading' });
+    this.set({ model: 'loading', download: { loaded: 0, total: 0, bps: 0, since: Date.now() } });
+    let lastDl = { t: Date.now(), loaded: 0 };
     const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
     w.onmessage = (ev) => {
       const m = ev.data;
       if (m.type === 'frame') { this.lastWorkerFrameAt = Date.now(); this.onFrame(m.t, m.f); }
       else if (m.type === 'pose') console.info('[jejeg] shoulders', m.ok ? 'on' : 'off: ' + m.message);
       else if (m.type === 'stats') { this.workerFps = m.fps; this.workerReceived = m.received; this.workerStatsAt = Date.now(); this.tick(m.t); }
-      else if (m.type === 'ready') this.set({ model: 'ready' });
-      else if (m.type === 'error') this.set({ model: 'error', cameraError: m.message });
+      else if (m.type === 'progress' && this.snap.download) {
+        const now = Date.now(), d = this.snap.download, dt = (now - lastDl.t) / 1000;
+        const inst = dt > 0 ? (m.loaded - lastDl.loaded) / dt : 0;
+        lastDl = { t: now, loaded: m.loaded };
+        this.set({ download: { ...d, loaded: m.loaded, total: m.total, bps: d.bps ? d.bps * 0.7 + inst * 0.3 : inst } });
+      }
+      else if (m.type === 'ready') this.set({ model: 'ready', download: null });
+      else if (m.type === 'error') this.set({ model: 'error', download: null, cameraError: m.message });
     };
-    w.onerror = (e) => this.set({ model: 'error', cameraError: e.message || 'worker error' });
+    w.onerror = (e) => this.set({ model: 'error', download: null, cameraError: e.message || 'worker error' });
     const track = this.stream.getVideoTracks()[0].clone();
     const MSTP = (globalThis as any).MediaStreamTrackProcessor;
     if (MSTP) { const readable = new MSTP({ track }).readable; w.postMessage({ type: 'start', readable, fps: 10 }, [readable]); }
@@ -190,7 +199,7 @@ class Engine {
     this.video?.remove(); this.video = null;
     this.fallback = new FallbackMachine();
     this.live.dev = null; this.live.face = false; this.live.box = null;
-    this.set({ camera: 'off', model: 'idle', mode: 'B', state: 'absent', face: false });
+    this.set({ camera: 'off', model: 'idle', download: null, mode: 'B', state: 'absent', face: false });
   }
 
   private teardown() { this.releaseCamera(); this.set({ monitoring: false, userPaused: false }); }

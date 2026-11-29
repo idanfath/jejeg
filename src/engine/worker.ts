@@ -11,6 +11,20 @@ type In =
   | { type: 'pause' } | { type: 'resume' } | { type: 'stop' };
 
 const post = (m: unknown) => (self as DedicatedWorkerGlobalScope).postMessage(m);
+
+// Count the bytes of the big downloads (WASM runtime, models) as MediaPipe streams them, so the UI can show
+// progress on a first visit. The body is passed through untouched; nothing is downloaded twice.
+const dl = { loaded: 0, total: 0, done: false };
+const rawFetch = self.fetch.bind(self);
+self.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const res = await rawFetch(input, init);
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  if (dl.done || !res.ok || !res.body || !/\.(wasm|task)(\?|$)/.test(url)) return res;
+  dl.total += Number(res.headers.get('content-length')) || 0;
+  const count = new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, c) { dl.loaded += chunk.byteLength; c.enqueue(chunk); } });
+  return new Response(res.body.pipeThrough(count), { status: res.status, statusText: res.statusText, headers: res.headers });
+};
+const dlTimer = setInterval(() => { if (dl.done) clearInterval(dlTimer); else post({ type: 'progress', loaded: dl.loaded, total: dl.total }); }, 400);
 let landmarker: FaceLandmarker | null = null;
 // Shoulders are optional: if the pose model fails to load, detection carries on face-only.
 let pose: PoseLandmarker | null = null, poseLoading = false, poseTs = -1, poseAt = 0;
@@ -31,6 +45,7 @@ self.onmessage = async (ev: MessageEvent<In>) => {
   if (msg.type === 'resume') { paused = false; return; }
   try {
     landmarker ??= await createLandmarker(true);
+    dl.done = true;
     post({ type: 'ready' });
     loadPose();
     let readable = msg.readable;

@@ -5,7 +5,9 @@
 //   <base>/models/face_landmarker/float16/1/face_landmarker.task
 //   <base>/models/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
 // The CDN must send CORS headers for this site and Content-Type application/wasm / text/javascript.
-export const TASKS_VISION_VERSION = '1.2.3'; // keep in sync with package.json (@mediapipe/tasks-vision)
+export const TASKS_VISION_VERSION = '1.2.3';
+/** Bytes the worker downloads before face tracking can start (module WASM + face model), for the progress bar. */
+export const FIRST_LOAD_BYTES = 14_665_738 + 3_758_596; // keep in sync with package.json (@mediapipe/tasks-vision)
 
 const BASE = (import.meta.env.VITE_ASSET_BASE as string | undefined)?.trim().replace(/\/+$/, '') || '';
 

@@ -4,6 +4,7 @@ import { unlockAudio } from '../engine/audio';
 import { engine, WORDS } from '../engine/engine';
 import { navigate } from '../router';
 import { Level } from './Level';
+import { ModelLoading } from './ModelLoading';
 import { Preview } from './Preview';
 import { fmtClock, useEngine } from './useEngine';
 
@@ -31,7 +32,7 @@ export function Monitor() {
       <div className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
         <section>
           <h1 className={`word mt-4 pb-[0.12em] text-[clamp(5rem,15vw,12rem)] ${out ? 'text-red' : ''}`} aria-live="polite">{word}</h1>
-          <p className="mt-2 min-h-7 max-w-md text-lg">{detail(s, live)}</p>
+          <p className="mt-2 min-h-7 max-w-md text-lg">{s.monitoring && s.model === 'loading' ? <ModelLoading s={s} /> : detail(s, live)}</p>
 
           <dl className="mt-10 grid max-w-lg grid-cols-3 gap-6 border-t-2 border-ink pt-4">
             <Metric label="Kedip per menit" value={live && s.blinkRate !== null ? String(Math.round(s.blinkRate)) : '—'}

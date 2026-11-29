@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ModelLoading } from './ModelLoading';
 import { unlockAudio } from '../engine/audio';
 import { engine } from '../engine/engine';
 import { askNotify, notify, notifyPermission, type NotifyPermission } from '../engine/notify';
@@ -46,7 +47,7 @@ function CameraStep({ next }: { next: () => void }) {
         <p className="mt-4 min-h-6 text-[15px]" role="status">
           {s.camera === 'denied' && 'Izin kamera ditolak. Buka ikon kamera di address bar, izinkan, lalu muat ulang halaman.'}
           {s.camera === 'error' && `Kamera tidak bisa dibuka: ${s.cameraError ?? ''}`}
-          {s.camera === 'on' && s.model === 'loading' && 'Memuat model wajah (sekali saja, sekitar 14 MB)…'}
+          {s.camera === 'on' && s.model === 'loading' && <ModelLoading s={s} />}
           {s.model === 'error' && `Model gagal dimuat: ${s.cameraError ?? ''}`}
           {ready && (s.face ? 'Wajah terlihat.' : 'Belum ada wajah. Geser kamera atau duduk di depannya.')}
         </p>
