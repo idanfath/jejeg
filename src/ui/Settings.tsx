@@ -27,7 +27,7 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
           <button className="btn" onClick={onClose}>Tutup</button>
         </div>
 
-        <Field label="Kepekaan" hint="Seberapa jauh dari nol sebelum dianggap bungkuk.">
+        <Field label="Kepekaan" hint="Seberapa jauh dari posisi kalibrasi sebelum dianggap bungkuk.">
           <Seg value={s.settings.sensitivity} onChange={(v) => set({ sensitivity: v })} options={[[0.75, 'Longgar'], [1, 'Sedang'], [1.35, 'Ketat']]} />
         </Field>
         <Field label="Ingatkan bungkuk setelah" hint="Bungkuk sebentar itu wajar.">
@@ -37,15 +37,20 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
           <Seg value={s.settings.lowBlinkPerMin} onChange={(v) => set({ lowBlinkPerMin: v })} options={[[6, '6/m'], [8, '8/m'], [10, '10/m']]} />
         </Field>
         <Toggle label="Pengingat 20-20-20" hint="Setiap 20 menit di depan layar, lihat 6 meter jauhnya selama 20 detik." value={s.settings.twenty} onChange={(v) => set({ twenty: v })} />
-        <Toggle label="Bunyi pengingat" value={s.settings.sound} onChange={(v) => set({ sound: v })} />
+        <Field label="Suara pengingat" hint="Suara: pengingatnya diucapkan, jadi kamu tahu isinya tanpa melihat layar.">
+          <div className="flex flex-wrap items-center gap-3">
+            <Seg value={s.settings.sound} onChange={(v) => set({ sound: v })} options={[['voice', 'Suara'], ['tok', 'Bunyi'], ['off', 'Mati']]} />
+            <button className="btn" onClick={() => engine.testReminder()}>Tes</button>
+          </div>
+        </Field>
 
         <div className="mt-10 space-y-3 border-t-2 border-ink pt-6">
-          <button className="btn w-full justify-center" onClick={() => { onClose(); navigate('/setup?step=zero'); }}>Set ulang nol</button>
+          <button className="btn w-full justify-center" onClick={() => { onClose(); navigate('/setup?step=zero'); }}>Kalibrasi ulang</button>
           {!confirm ? (
             <button className="btn w-full justify-center" onClick={() => setConfirm(true)}>Hapus semua data</button>
           ) : (
             <div className="border-2 border-red p-4">
-              <p>Titik nol, setelan, dan semua riwayat di browser ini akan dihapus. Kamera dimatikan.</p>
+              <p>Kalibrasi, setelan, dan semua riwayat di browser ini akan dihapus. Kamera dimatikan.</p>
               <div className="mt-4 flex gap-3">
                 <button className="btn" style={{ borderColor: 'var(--red)', color: 'var(--red)' }} onClick={() => { engine.wipe(); onClose(); navigate('/', true); }}>Hapus</button>
                 <button className="btn" onClick={() => setConfirm(false)}>Batal</button>
@@ -69,7 +74,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-function Seg<T extends number>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
+function Seg<T extends string | number>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
   return (
     <div className="inline-flex border-2 border-ink" role="radiogroup">
       {options.map(([v, l]) => (

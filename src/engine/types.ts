@@ -23,10 +23,11 @@ export interface Settings {
   sensitivity: 0.75 | 1 | 1.35;
   slouchDelaySec: number;
   lowBlinkPerMin: number;
-  sound: boolean;
+  /** voice = the reminder is spoken, so you know what it is about without looking. */
+  sound: 'voice' | 'tok' | 'off';
   twenty: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { sensitivity: 1, slouchDelaySec: 30, lowBlinkPerMin: 8, sound: true, twenty: true };
+export const DEFAULT_SETTINGS: Settings = { sensitivity: 1, slouchDelaySec: 30, lowBlinkPerMin: 8, sound: 'voice', twenty: true };
 
 export const BLINK_MAX_YAW = 35; // deg; beyond this one eye is foreshortened and blink scores are unreliable

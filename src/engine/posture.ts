@@ -15,6 +15,9 @@ export function makeBaseline(samples: Features[], at = Date.now()): { baseline: 
   const warnings: string[] = [];
   if (baseline.yaw > 35) warnings.push('side');
   if (blinkOpen > 0.3) warnings.push('eyes');
+  if (median(samples.map((x) => x.box[1] + x.box[3])) > 0.85) warnings.push('low');
+  const cys = samples.map((x) => x.cy), mean = cys.reduce((p, q) => p + q, 0) / cys.length;
+  if (Math.sqrt(cys.reduce((p, q) => p + (q - mean) ** 2, 0) / cys.length) / baseline.iod > 0.25) warnings.push('moving');
   return { baseline, warnings };
 }
 
@@ -31,18 +34,32 @@ export function deviation(f: Features, b: Baseline, sensitivity = 1): Deviation 
   return { slump, lean };
 }
 
-/** Smooths deviation, applies hysteresis, and watches for the camera being moved. */
+/**
+ * Smooths deviation and applies hysteresis.
+ * When the face disappears right after moving down (or from the bottom edge of the frame), the user most likely
+ * bent down out of view: that counts as slouching, not as being away. After LOST_DOWN_MAX it becomes 'absent'.
+ */
+export const LOST_DOWN_MAX = 120_000;
+
 export class PostureTracker {
   state: PostureState = 'absent';
   smooth: Deviation | null = null;
-  cameraMoved = false;
+  offFrame = false;           // true while we assume the head dropped below the frame
   private lastT = 0;
-  private lowAt = 0;          // last time the raw magnitude was near zero
-  private highSince = 0;      // when the raw magnitude went far out (0 = not out)
-  private highSamples: number[] = [];
+  private lostAt = 0;
 
-  update(t: number, dev: Deviation | null): PostureState {
-    if (!dev) { this.smooth = null; this.state = 'absent'; this.lastT = t; this.highSince = 0; return this.state; }
+  update(t: number, dev: Deviation | null, lostDown = false): PostureState {
+    if (!dev) {
+      this.lastT = t;
+      if (!this.lostAt) this.lostAt = t;
+      if (lostDown && t - this.lostAt < LOST_DOWN_MAX) {
+        this.offFrame = true;
+        this.smooth = { slump: Math.max(1.5, this.smooth?.slump ?? 0), lean: this.smooth?.lean ?? 0 };
+        this.state = 'slouch';
+      } else { this.offFrame = false; this.smooth = null; this.state = 'absent'; }
+      return this.state;
+    }
+    this.offFrame = false; this.lostAt = 0;
     const dt = this.lastT ? Math.min(2000, Math.max(0, t - this.lastT)) : 0;
     this.lastT = t;
     const a = this.smooth ? 1 - Math.exp(-dt / 800) : 1;
@@ -54,27 +71,8 @@ export class PostureTracker {
     const slouch = s.slump > 1 || (this.state === 'slouch' && s.slump > 0.75);
     const lean = L > 1 || (this.state === 'lean' && L > 0.75);
     this.state = slouch ? 'slouch' : lean ? 'lean' : 'upright';
-
-    this.watchCamera(t, Math.hypot(dev.slump, dev.lean));
     return this.state;
   }
 
-  // A real slouch builds up over seconds. A camera bump is a step: near zero, then far out within ~1.5 s, then steady.
-  private watchCamera(t: number, m: number) {
-    if (m < 1) { this.lowAt = t; this.highSince = 0; this.highSamples = []; return; }
-    if (m < 2.2) { this.highSince = 0; this.highSamples = []; return; }
-    if (!this.highSince) {
-      if (t - this.lowAt > 1500) return; // gradual drift out: not a step
-      this.highSince = t;
-    }
-    this.highSamples.push(m);
-    if (this.highSamples.length > 200) this.highSamples.shift();
-    if (t - this.highSince >= 8000) {
-      const mean = this.highSamples.reduce((p, q) => p + q, 0) / this.highSamples.length;
-      const sd = Math.sqrt(this.highSamples.reduce((p, q) => p + (q - mean) ** 2, 0) / this.highSamples.length);
-      if (sd < 0.35 * Math.max(1, mean / 2.2)) this.cameraMoved = true;
-    }
-  }
-
-  reset() { this.state = 'absent'; this.smooth = null; this.cameraMoved = false; this.lastT = 0; this.lowAt = 0; this.highSince = 0; this.highSamples = []; }
+  reset() { this.state = 'absent'; this.smooth = null; this.offFrame = false; this.lastT = 0; this.lostAt = 0; }
 }

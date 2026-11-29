@@ -15,7 +15,11 @@ export function keys(prefix: string): string[] {
 }
 export function remove(key: string) { try { localStorage.removeItem(P + key); } catch { /* ignore */ } }
 
-export const loadSettings = (): Settings => ({ ...DEFAULT_SETTINGS, ...load<Partial<Settings>>('settings', {}) });
+export const loadSettings = (): Settings => {
+  const s = { ...DEFAULT_SETTINGS, ...load<Partial<Settings>>('settings', {}) };
+  if (typeof (s.sound as unknown) === 'boolean') s.sound = (s.sound as unknown) ? 'voice' : 'off'; // settings from before v0.2
+  return s;
+};
 export const saveSettings = (s: Settings) => save('settings', s);
 export const loadBaseline = () => load<Baseline | null>('baseline', null);
 export const saveBaseline = (b: Baseline | null) => (b ? save('baseline', b) : remove('baseline'));

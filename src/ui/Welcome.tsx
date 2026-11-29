@@ -46,8 +46,8 @@ export function Welcome() {
 function DemoCaption({ out }: { out: () => boolean }) {
   const el = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    const iv = setInterval(() => { if (el.current) el.current.textContent = out() ? 'Gelembung keluar lingkaran: saatnya tegak lagi.' : 'Gelembung di tengah: kepala di titik nol.'; }, 150);
+    const iv = setInterval(() => { if (el.current) el.current.textContent = out() ? 'Gelembung keluar lingkaran: saatnya tegak lagi.' : 'Gelembung di tengah: kepala di posisi tegakmu.'; }, 150);
     return () => clearInterval(iv);
   }, [out]);
-  return <p ref={el} className="mt-4 text-center text-sm text-ink-2" aria-live="off">Gelembung di tengah: kepala di titik nol.</p>;
+  return <p ref={el} className="mt-4 text-center text-sm text-ink-2" aria-live="off">Gelembung di tengah: kepala di posisi tegakmu.</p>;
 }

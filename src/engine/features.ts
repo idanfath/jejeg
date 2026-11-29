@@ -48,8 +48,11 @@ export function extractFeatures(res: Result, w: number, h: number): Features | n
   let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
   for (const p of lm) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
 
+  // Turning the head shrinks the projected eye distance by cos(yaw). Undo that, or looking at a second
+  // screen would read as "moved away from the camera" and leak into the slump score.
+  const iodTrue = iod / Math.max(0.5, Math.cos(yaw / DEG));
   return {
-    cx: c.x, cy: c.y, iod, noseDrop, roll, yaw,
+    cx: c.x, cy: c.y, iod: iodTrue, noseDrop, roll, yaw,
     blink: blinkScore(res.faceBlendshapes?.[0]?.categories) ?? 0,
     box: [x0, y0, x1 - x0, y1 - y0],
   };

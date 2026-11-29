@@ -6,7 +6,7 @@ import { navigate } from '../router';
 import { Preview } from './Preview';
 import { useEngine } from './useEngine';
 
-const STEPS = ['Kamera', 'Notifikasi', 'Set nol'];
+const STEPS = ['Kamera', 'Notifikasi', 'Kalibrasi'];
 
 export function Setup() {
   const s = useEngine();
@@ -77,13 +77,16 @@ function NotifyStep({ next }: { next: () => void }) {
 
 function ZeroStep() {
   const s = useEngine();
-  const [phase, setPhase] = useState<'idle' | 'run' | 'done' | 'fail'>('idle');
+  const [phase, setPhase] = useState<'idle' | 'count' | 'run' | 'done' | 'fail'>('idle');
+  const [count, setCount] = useState(3);
   const [p, setP] = useState(0);
   const [warn, setWarn] = useState<string[]>([]);
   useEffect(() => { if (s.camera === 'off') engine.startCamera(); }, [s.camera]);
   const run = async () => {
     unlockAudio();
-    setPhase('run'); setWarn([]);
+    setWarn([]); setP(0); setPhase('count');
+    for (let i = 3; i > 0; i--) { setCount(i); await new Promise((r) => setTimeout(r, 1000)); }
+    setPhase('run');
     const r = await engine.calibrate(5000, setP);
     if ('error' in r) { setPhase('fail'); return; }
     setWarn(r.warnings); setPhase('done');
@@ -92,15 +95,17 @@ function ZeroStep() {
   return (
     <section className="grid items-start gap-10 md:grid-cols-[1fr_auto]">
       <div className="max-w-md">
-        <h1 className="word text-7xl">Tegak dulu.</h1>
-        <p className="mt-6 text-lg leading-relaxed">Kita set nol-nya. Duduk tegak seperti yang kamu mau, lihat layar, berkedip seperti biasa. Lima detik.</p>
+        <h1 className="word text-7xl">Kalibrasi</h1>
+        <p className="mt-6 text-lg leading-relaxed">Duduk tegak seperti yang kamu mau, lihat layar, dan berkedip seperti biasa. Jejeg merekam posisi ini selama lima detik sebagai patokan tegakmu.</p>
+        <p className="mt-3 text-ink-2">Jangan bergerak selama perekaman. Kalau kamera atau kursi nanti dipindah, kalibrasi ulang.</p>
+        <p className="word mt-6 h-16 text-6xl" aria-live="assertive">{phase === 'count' ? count : phase === 'run' ? 'Tahan' : ''}</p>
         <div className="mt-8 flex h-8 items-end gap-[3px]" aria-hidden="true">
           {Array.from({ length: ticks }, (_, i) => (
             <span key={i} className="w-[3px]" style={{ height: i % 10 === 0 ? 30 : i % 5 === 0 ? 22 : 14, background: i / ticks < p ? 'var(--ink)' : 'var(--rule)' }} />
           ))}
         </div>
         <div className="mt-8 flex flex-wrap gap-3">
-          {phase !== 'done' && <button className="btn btn-solid" onClick={run} disabled={phase === 'run' || s.model !== 'ready' || !s.face}>{phase === 'run' ? 'Tahan…' : 'Set nol'}</button>}
+          {phase !== 'done' && <button className="btn btn-solid" onClick={run} disabled={phase === 'run' || phase === 'count' || s.model !== 'ready' || !s.face}>{phase === 'fail' ? 'Coba lagi' : 'Mulai kalibrasi'}</button>}
           {phase === 'done' && <>
             <button className="btn btn-solid" onClick={async () => { await engine.startMonitoring(); navigate('/app'); }}>Mulai memantau</button>
             <button className="btn" onClick={run}>Ulangi</button>
@@ -108,10 +113,12 @@ function ZeroStep() {
         </div>
         <div className="mt-4 min-h-6 space-y-2 text-[15px]" role="status">
           {s.model !== 'ready' && <p>Menunggu kamera dan model…</p>}
-          {s.model === 'ready' && !s.face && phase !== 'run' && <p>Wajah belum terlihat.</p>}
+          {s.model === 'ready' && !s.face && phase === 'idle' && <p>Wajah belum terlihat.</p>}
           {phase === 'fail' && <p>Wajahmu kurang sering terlihat selama lima detik itu. Coba lagi dengan wajah menghadap layar.</p>}
-          {phase === 'done' && <p>Nol tersimpan.</p>}
+          {phase === 'done' && <p>Kalibrasi tersimpan.</p>}
           {warn.includes('side') && <p>Kamera terlalu di samping, kedip mungkin tidak terbaca. Postur tetap terpantau.</p>}
+          {warn.includes('low') && <p>Wajahmu ada di bagian bawah frame. Arahkan kamera sedikit ke atas, supaya saat menunduk kepalamu tidak langsung keluar frame.</p>}
+          {warn.includes('moving') && <p>Kamu bergerak cukup banyak saat kalibrasi. Hasilnya tetap dipakai, tapi lebih akurat kalau diulang sambil diam.</p>}
           {warn.includes('eyes') && <p>Mata terbaca agak tertutup (pantulan kacamata atau cahaya). Hitungan kedip bisa meleset.</p>}
         </div>
       </div>

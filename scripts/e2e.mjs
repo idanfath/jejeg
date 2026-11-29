@@ -35,8 +35,8 @@ log('face seen'); await shot('2-camera');
 await click('Lanjut');
 await shot('3-notify');
 await click('Lanjut');
-await click('Set nol');
-await page.waitForFunction(() => document.body.innerText.includes('Nol tersimpan.') || document.body.innerText.includes('kurang sering'), { timeout: 20000 });
+await click('Mulai kalibrasi');
+await page.waitForFunction(() => document.body.innerText.includes('Kalibrasi tersimpan.') || document.body.innerText.includes('kurang sering'), { timeout: 25000 });
 log('calibrated: ' + await text()); await shot('4-zero');
 await click('Mulai memantau');
 await new Promise((r) => setTimeout(r, 2500));
@@ -44,6 +44,14 @@ log('monitor: ' + await text()); log('title: ' + await page.title()); await shot
 await page.waitForFunction(() => document.querySelector('h1')?.textContent === 'Bungkuk', { timeout: 40000 });
 await new Promise((r) => setTimeout(r, 2000));
 log('slouch: ' + await text()); log('title: ' + await page.title()); await shot('6-monitor-slouch');
+if (process.env.WAIT) { // optional: stay on the monitor to see a reminder fire (slouch delay is 30 s)
+  for (let i = 0; i < +process.env.WAIT; i += 10) {
+    await new Promise((r) => setTimeout(r, 10000));
+    log(`later: ${(await text()).slice(0, 120)} | title: ${await page.title()}`);
+  }
+  log('reminder: ' + await page.evaluate(() => document.querySelector('[aria-live="polite"].border-l-4')?.innerText ?? 'none'));
+  await shot('6b-monitor-later');
+}
 const a = await page.$('a[href="/stats"]'); await a.click();
 await new Promise((r) => setTimeout(r, 800));
 log('stats: ' + await text()); await shot('7-stats');

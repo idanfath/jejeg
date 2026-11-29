@@ -98,17 +98,47 @@ describe('posture', () => {
     expect(feed(NaN, 0)).toBe('upright');
     expect(p.update(t + 100, null)).toBe('absent');
   });
-  it('a sudden steady jump flags camera moved; a gradual slouch does not', () => {
+  it('face lost after dropping = slouch (off frame), not away; expires after 2 min', () => {
     const p = new PostureTracker();
     let t = 0;
-    for (let i = 0; i < 20; i++) p.update((t += 100), { slump: 0.1, lean: 0 });
-    for (let i = 0; i < 100; i++) p.update((t += 100), { slump: 3, lean: 0.2 });
-    expect(p.cameraMoved).toBe(true);
+    for (let i = 0; i < 20; i++) p.update((t += 100), { slump: 0.2, lean: 0 });
+    expect(p.update((t += 100), null, true)).toBe('slouch');
+    expect(p.offFrame).toBe(true);
+    expect(p.smooth!.slump).toBeGreaterThanOrEqual(1.5);
+    expect(p.update((t += 60_000), null, true)).toBe('slouch');
+    expect(p.update((t += 61_000), null, true)).toBe('absent');
+    expect(p.update((t += 100), { slump: 0, lean: 0 })).toBe('upright');
+    expect(p.offFrame).toBe(false);
+  });
+  it('face lost without dropping = away', () => {
+    const p = new PostureTracker();
+    p.update(100, { slump: 0, lean: 0 });
+    expect(p.update(200, null, false)).toBe('absent');
+  });
+  it('calibration warns when the face sits low in the frame or moves', () => {
+    expect(makeBaseline(Array.from({ length: 20 }, () => F({ box: [0.3, 0.55, 0.3, 0.4] })))!.warnings).toContain('low');
+    expect(makeBaseline(Array.from({ length: 20 }, (_, i) => F({ cy: 200 + (i % 2) * 40 })))!.warnings).toContain('moving');
+    expect(makeBaseline(Array.from({ length: 20 }, () => F()))!.warnings).toEqual([]);
+  });
+});
 
-    const q = new PostureTracker();
-    t = 0;
-    for (let i = 0; i < 300; i++) q.update((t += 100), { slump: Math.min(3, i / 60), lean: 0 });
-    expect(q.cameraMoved).toBe(false);
+describe('features', () => {
+  it('turning the head does not change the face scale (no yaw leak into slump)', async () => {
+    const { extractFeatures } = await import('./features');
+    // synthetic landmarks: 478 points; eyes 60px apart, nose below. Yaw 40deg shrinks the projected eye distance.
+    const mk = (yawDeg: number) => {
+      const lm = Array.from({ length: 478 }, () => ({ x: 0.5, y: 0.5 }));
+      const half = (30 * Math.cos((yawDeg * Math.PI) / 180)) / 640;
+      lm[33] = lm[133] = { x: 0.5 - half, y: 0.4 };
+      lm[362] = lm[263] = { x: 0.5 + half, y: 0.4 };
+      lm[1] = { x: 0.5, y: 0.4 + 36 / 480 };
+      const r = (yawDeg * Math.PI) / 180;
+      const m = new Array(16).fill(0); m[8] = Math.sin(r); m[10] = Math.cos(r);
+      return extractFeatures({ faceLandmarks: [lm], facialTransformationMatrixes: [{ data: m }] }, 640, 480)!;
+    };
+    const straight = mk(0), turned = mk(40);
+    expect(turned.yaw).toBeCloseTo(40, 0);
+    expect(turned.iod / straight.iod).toBeCloseTo(1, 2);
   });
 });
 

@@ -37,3 +37,18 @@ export function tok() {
     osc.start(t); osc.stop(t + 0.13);
   } catch { /* ignore */ }
 }
+
+/** Speaks the reminder in Indonesian (falls back to the default voice if no Indonesian one is installed). */
+export function speak(text: string) {
+  try {
+    const synth = window.speechSynthesis;
+    if (!synth) { tok(); return; }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'id-ID';
+    const v = synth.getVoices().find((x) => x.lang.replace('_', '-').toLowerCase().startsWith('id'));
+    if (v) u.voice = v;
+    u.rate = 1.05;
+    synth.cancel();
+    synth.speak(u);
+  } catch { tok(); }
+}

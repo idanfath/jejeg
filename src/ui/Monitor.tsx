@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { askNotify, notifyPermission } from '../engine/notify';
 import { unlockAudio } from '../engine/audio';
 import { engine, WORDS } from '../engine/engine';
 import { navigate } from '../router';
@@ -13,7 +14,7 @@ export function Monitor() {
 
   const target = useCallback(() => {
     const d = engine.live.dev, st = engine.getSnapshot();
-    const on = !!d && st.monitoring && !st.userPaused && st.state !== 'absent' && !st.cameraMoved;
+    const on = !!d && st.monitoring && !st.userPaused && st.state !== 'absent';
     return { x: d?.lean ?? 0, y: d?.slump ?? 0, on, out: on && (st.state === 'slouch' || st.state === 'lean') };
   }, []);
   const blinks = useCallback(() => engine.live.blinkTimes, []);
@@ -21,21 +22,12 @@ export function Monitor() {
   if (!s.baseline) return null;
   const live = s.monitoring && !s.userPaused && s.mode !== 'paused';
   const out = live && (s.state === 'slouch' || s.state === 'lean');
-  const word = !s.monitoring ? 'Siap' : s.userPaused || s.mode === 'paused' ? 'Jeda' : s.cameraMoved ? 'Geser?' : WORDS[s.state];
+  const word = !s.monitoring ? 'Siap' : s.userPaused || s.mode === 'paused' ? 'Jeda' : WORDS[s.state];
   const total = s.today.upSec + s.today.outSec;
   const upPct = total > 60 ? Math.round((s.today.upSec / total) * 100) : null;
 
   return (
     <main className="max-w-6xl px-4 pb-16 sm:px-10">
-      {s.cameraMoved && (
-        <div className="mb-8 flex flex-wrap items-center gap-4 bg-tape px-5 py-4 text-[#1C1B19]" role="alert">
-          <p className="font-semibold">Kamera berpindah? Posisinya berubah tiba-tiba, jadi titik nol yang lama tidak cocok lagi.</p>
-          <div className="ml-auto flex gap-3">
-            <button className="btn btn-solid" style={{ borderColor: '#1C1B19', background: '#1C1B19', color: '#F2B705' }} onClick={() => navigate('/setup?step=zero')}>Set ulang nol</button>
-            <button className="btn" style={{ borderColor: '#1C1B19', color: '#1C1B19' }} onClick={() => engine.dismissCameraMoved()}>Bukan, lanjut</button>
-          </div>
-        </div>
-      )}
       <div className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
         <section>
           <h1 className={`word mt-4 pb-[0.12em] text-[clamp(5rem,15vw,12rem)] ${out ? 'text-red' : ''}`} aria-live="polite">{word}</h1>
@@ -55,8 +47,13 @@ export function Monitor() {
               <button className="btn btn-solid" onClick={() => { unlockAudio(); engine.setPaused(!s.userPaused); }}>{s.userPaused ? 'Lanjut' : 'Jeda'}</button>
             )}
             {s.camera === 'on' && <button className="btn" aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? 'Sembunyikan kamera' : 'Lihat kamera'}</button>}
-            <button className="btn" onClick={() => navigate('/setup?step=zero')}>Set ulang nol</button>
+            <button className="btn" onClick={() => navigate('/setup?step=zero')}>Kalibrasi ulang</button>
           </div>
+          <LastReminder s={s} />
+          {s.monitoring && <NotifyWarning />}
+          {live && s.state === 'slouch' && !s.offFrame && s.outSince && Date.now() - s.outSince > 3 * 60_000 && (
+            <p className="mt-4 max-w-md text-[15px]">Bungkuk terus lebih dari 3 menit. Kalau kamera atau kursimu bergeser, <button className="link" onClick={() => navigate('/setup?step=zero')}>kalibrasi ulang</button>.</p>
+          )}
           {s.camera === 'denied' && <p className="mt-4">Izin kamera ditolak. Izinkan lewat ikon kamera di address bar.</p>}
           {s.monitoring && <p className="mt-8 max-w-md text-[15px] text-ink-2">Tab ini boleh disembunyikan. Jejeg tetap memantau, dan ikon tab ikut menunjukkan posisi gelembung.</p>}
           {s.mode !== 'B' && s.monitoring && !s.userPaused && (
@@ -77,15 +74,15 @@ export function Monitor() {
 }
 
 function detail(s: ReturnType<typeof engine.getSnapshot>, live: boolean) {
-  if (!s.monitoring) return s.camera === 'starting' ? 'Menyalakan kamera…' : 'Titik nol sudah tersimpan. Tekan mulai.';
+  if (!s.monitoring) return s.camera === 'starting' ? 'Menyalakan kamera…' : 'Kalibrasi sudah tersimpan. Tekan mulai.';
   if (s.userPaused) return 'Dijeda. Tidak ada yang dicatat.';
   if (s.mode === 'paused') return 'Pemantauan berhenti sementara.';
-  if (s.cameraMoved) return 'Kamera sepertinya bergeser.';
   if (s.model !== 'ready') return 'Memuat model…';
   if (!live) return '';
   switch (s.state) {
-    case 'upright': return 'Kepala di titik nol.';
-    case 'slouch': return `Kepala turun dari titik nol${s.outSince ? ` selama ${fmtClock(Date.now() - s.outSince)}` : ''}.`;
+    case 'upright': return 'Kepala di posisi kalibrasi.';
+    case 'slouch': if (s.offFrame) return 'Kepala turun sampai keluar frame. Dihitung bungkuk.';
+      return `Kepala lebih rendah dari posisi kalibrasi${s.outSince ? ` selama ${fmtClock(Date.now() - s.outSince)}` : ''}.`;
     case 'lean': return 'Kepala miring ke samping.';
     case 'absent': return 'Wajah tidak terlihat. Waktu ini tidak dihitung bungkuk.';
   }
@@ -97,5 +94,34 @@ function Metric({ label, value, note }: { label: string; value: string; note?: s
       <dt className="text-sm text-ink-2">{label}</dt>
       <dd className="mt-1 flex items-baseline gap-2"><span className="narrow text-4xl font-bold">{value}</span>{note && <span className="text-sm text-ink-2">{note}</span>}</dd>
     </div>
+  );
+}
+
+const KIND_WORD = { slouch: 'bungkuk', lean: 'miring', blink: 'kedip', twenty: '20-20-20', paused: 'berhenti' } as const;
+
+/** What the last sound/notification was about, so a beep is never a mystery. */
+function LastReminder({ s }: { s: ReturnType<typeof engine.getSnapshot> }) {
+  const r = s.lastReminder;
+  if (!r) return null;
+  const hhmm = new Date(r.t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  const fresh = Date.now() - r.t < 60_000;
+  return (
+    <p className={`mt-8 max-w-md border-l-4 pl-3 text-[15px] ${fresh ? 'border-tape' : 'border-rule'}`} aria-live="polite">
+      <span className="text-ink-2">Pengingat terakhir, {hhmm} ({KIND_WORD[r.kind]}):</span><br />
+      <span className="font-semibold">{r.title}.</span> {r.body}
+    </p>
+  );
+}
+
+function NotifyWarning() {
+  const [perm, setPerm] = useState(notifyPermission());
+  if (perm === 'granted' || perm === 'unsupported') return null;
+  return (
+    <p className="mt-4 max-w-md text-[15px]">
+      Notifikasi {perm === 'denied' ? 'diblokir' : 'belum diizinkan'}, jadi pengingat hanya terdengar dan muncul di judul tab.{' '}
+      {perm === 'default'
+        ? <button className="link" onClick={async () => setPerm(await askNotify())}>Izinkan notifikasi</button>
+        : 'Izinkan lewat ikon gembok di address bar.'}
+    </p>
   );
 }

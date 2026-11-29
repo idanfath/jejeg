@@ -1,5 +1,5 @@
 // The detection engine lives outside React, so navigating between pages never interrupts it.
-import { startQuietTone, tok } from './audio';
+import { speak, startQuietTone, tok } from './audio';
 import { BlinkCounter, BlinkRate } from './blink';
 import { FallbackMachine, type Transition } from './fallback';
 import { drawFavicon } from './favicon';
@@ -23,7 +23,8 @@ export interface Snapshot {
   state: PostureState;
   face: boolean;
   blinkRate: number | null;
-  cameraMoved: boolean;
+  offFrame: boolean;          // face lost after moving down: assumed bent below the frame
+  lastReminder: { kind: ReminderKind | 'paused'; title: string; body: string; t: number } | null;
   baseline: Baseline | null;
   settings: Settings;
   nextBreakMs: number;
@@ -35,13 +36,13 @@ export interface ModeLogEntry { t: number; from: Mode; to: Mode; reason: string;
 
 const WORDS: Record<PostureState, string> = { upright: 'Tegak', slouch: 'Bungkuk', lean: 'Miring', absent: 'Tidak terlihat' };
 
-const MESSAGES: Record<ReminderKind | 'paused' | 'moved', [string, string]> = {
-  slouch: ['Punggung turun', 'Kepalamu sudah di bawah titik nol cukup lama. Tegakkan lagi.'],
-  lean: ['Badan miring', 'Kembalikan kepala ke tengah.'],
-  blink: ['Kedipanmu jarang', 'Kedip pelan beberapa kali. Mata kering kalau terlalu lama menatap.'],
-  twenty: ['20-20-20', 'Lihat sesuatu sejauh 6 meter selama 20 detik.'],
-  paused: ['Jejeg berhenti memantau', 'Browser menahan tab ini. Buka tabnya lagi untuk melanjutkan.'],
-  moved: ['Kamera berpindah?', 'Posisinya berubah tiba-tiba. Buka Jejeg dan set ulang nol.'],
+// [notification title, notification body, spoken line]
+const MESSAGES: Record<ReminderKind | 'paused', [string, string, string]> = {
+  slouch: ['Punggung turun', 'Kepalamu sudah lebih rendah dari posisi kalibrasi cukup lama. Tegakkan lagi.', 'Punggungmu turun. Tegakkan lagi.'],
+  lean: ['Badan miring', 'Kembalikan kepala ke tengah.', 'Badanmu miring. Kembali ke tengah.'],
+  blink: ['Kedipanmu jarang', 'Kedip pelan beberapa kali. Mata kering kalau terlalu lama menatap.', 'Kedipanmu jarang. Kedip pelan beberapa kali.'],
+  twenty: ['20-20-20', 'Lihat sesuatu sejauh 6 meter selama 20 detik.', 'Istirahat mata. Lihat yang jauh selama dua puluh detik.'],
+  paused: ['Jejeg berhenti memantau', 'Browser menahan tab ini. Buka tabnya lagi untuk melanjutkan.', 'Jejeg berhenti memantau.'],
 };
 
 class Engine {
@@ -71,7 +72,8 @@ class Engine {
   private tickBlinks = 0;
   private tickValidMs = 0;
   private lastEmit = 0;
-  private movedNotified = false;
+  private lastSeen: { t: number; f: Features; slump: number } | null = null;
+  private flashUntil = 0;
   private calib: { until: number; samples: Features[]; total: number } | null = null;
   modeLog: ModeLogEntry[] = load<ModeLogEntry[]>('modelog', []);
 
@@ -81,7 +83,7 @@ class Engine {
     this.counter.threshold = baseline?.blinkThr ?? 0.5;
     this.snap = {
       camera: 'off', cameraError: null, model: 'idle', monitoring: false, userPaused: false, mode: 'B', state: 'absent', face: false,
-      blinkRate: null, cameraMoved: false, baseline, settings, nextBreakMs: this.reminders.nextBreakIn(), today: { ...this.rec.day }, outSince: null,
+      blinkRate: null, offFrame: false, lastReminder: null, baseline, settings, nextBreakMs: this.reminders.nextBreakIn(), today: { ...this.rec.day }, outSince: null,
     };
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => this.tick(Date.now(), true));
@@ -181,8 +183,8 @@ class Engine {
     this.counter = new BlinkCounter(b?.blinkThr ?? 0.5);
     this.rate.reset();
     this.posture.reset();
-    this.movedNotified = false;
-    this.set({ baseline: b, cameraMoved: false });
+    this.lastSeen = null;
+    this.set({ baseline: b });
   }
 
   // ---- monitoring ----
@@ -201,7 +203,8 @@ class Engine {
   stopAll() { this.rec.flush(); this.teardown(); this.updateChrome(); }
 
   setSettings(p: Partial<Settings>) { const s = { ...this.snap.settings, ...p }; saveSettings(s); this.set({ settings: s }); }
-  dismissCameraMoved() { this.posture.cameraMoved = false; this.movedNotified = false; this.set({ cameraMoved: false }); }
+  /** Lets the user hear/see what each reminder looks like (Settings). */
+  testReminder() { this.fire('slouch'); }
   wipe() { this.stopAll(); wipeAll(); this.rec = new DayRecorder(); this.modeLog = []; this.applyBaseline(null); this.set({ settings: loadSettings(), today: { ...this.rec.day } }); }
 
   // ---- per frame (~10 Hz in B, ~5 Hz in A) ----
@@ -216,7 +219,18 @@ class Engine {
     const b = this.snap.baseline;
     if (!b || this.snap.userPaused) { this.live.dev = null; if (this.snap.face !== !!f) this.set({ face: !!f }); return; }
 
-    const state = this.posture.update(t, f ? deviation(f, b, this.snap.settings.sensitivity) : null);
+    let state: PostureState;
+    if (f && f.yaw > 55) state = this.posture.state; // head turned far away: landmarks unreliable, hold the last state
+    else if (f) {
+      const dev = deviation(f, b, this.snap.settings.sensitivity);
+      state = this.posture.update(t, dev);
+      this.lastSeen = { t, f, slump: dev.slump };
+    } else {
+      // Face gone. If it was low in the frame or already dropping, the head most likely went down out of view.
+      const ls = this.lastSeen;
+      const down = !!ls && (ls.f.box[1] + ls.f.box[3] > 0.9 || ls.slump > 0.6 || (this.posture.smooth?.slump ?? 0) > 0.6);
+      state = this.posture.update(t, null, down);
+    }
     this.live.dev = this.posture.smooth;
 
     const readable = !!f && f.yaw < BLINK_MAX_YAW && this.fallback.mode !== 'A+audio';
@@ -228,7 +242,7 @@ class Engine {
     } else { this.counter.reset(); this.rate.add(t, 0, 0); }
 
     if (state !== this.snap.state || !!f !== this.snap.face || Date.now() - this.lastEmit > 500) {
-      this.set({ state, face: !!f, outSince: state === 'slouch' || state === 'lean' ? (this.snap.outSince ?? t) : null });
+      this.set({ state, face: !!f, offFrame: this.posture.offFrame, outSince: state === 'slouch' || state === 'lean' ? (this.snap.outSince ?? t) : null });
       this.updateChrome();
     }
   }
@@ -247,17 +261,15 @@ class Engine {
     if (tr) this.applyMode(tr, fps);
 
     if (this.fallback.mode === 'paused' || !s.baseline) { this.updateChrome(); return; }
-    if (t - this.lastFrameAt > 2000) this.posture.update(t, null);
-    const moved = this.posture.cameraMoved;
-    const state = moved ? 'absent' : this.posture.state;
+    if (t - this.lastFrameAt > 2000) this.posture.update(t, null); // frames stopped (not a face loss)
+    const state = this.posture.state;
     const blinkRate = this.fallback.mode === 'A+audio' ? null : this.rate.rate(t);
 
     this.rec.add(new Date(t), state, dtSec, this.tickBlinks, this.tickValidMs / 1000);
     this.tickBlinks = 0; this.tickValidMs = 0;
     for (const k of this.reminders.step(t, state, blinkRate, s.settings)) this.fire(k);
-    if (moved && !this.movedNotified) { this.movedNotified = true; this.fire('moved'); }
 
-    this.set({ blinkRate, cameraMoved: moved, nextBreakMs: this.reminders.nextBreakIn(), today: { ...this.rec.day }, state: this.posture.state });
+    this.set({ blinkRate, offFrame: this.posture.offFrame, nextBreakMs: this.reminders.nextBreakIn(), today: { ...this.rec.day }, state: this.posture.state });
     this.updateChrome();
   }
 
@@ -288,11 +300,15 @@ class Engine {
     this.set({ mode: tr.to });
   }
 
-  private fire(kind: ReminderKind | 'paused' | 'moved') {
-    const [title, body] = MESSAGES[kind];
+  private fire(kind: ReminderKind | 'paused') {
+    const [title, body, line] = MESSAGES[kind];
     notify(title, body, 'jejeg-' + kind);
-    if (this.snap.settings.sound && kind !== 'paused') tok();
+    const snd = this.snap.settings.sound;
+    if (snd === 'voice') speak(line); else if (snd === 'tok') tok();
     if (kind === 'twenty') this.rec.addBreak();
+    this.flashUntil = Date.now() + 15_000;
+    this.set({ lastReminder: { kind, title, body, t: Date.now() } });
+    this.updateChrome();
   }
 
   /** Tab title + favicon carry the status into the tab strip. */
@@ -300,8 +316,10 @@ class Engine {
     const s = this.snap;
     if (!s.monitoring) { document.title = 'Jejeg'; drawFavicon('off'); return; }
     if (s.userPaused || this.fallback.mode === 'paused') { document.title = 'Jeda · Jejeg'; drawFavicon('paused'); return; }
-    const state = this.posture.cameraMoved ? 'absent' : this.posture.state;
-    document.title = `${this.posture.cameraMoved ? 'Kamera berpindah?' : WORDS[state]} · Jejeg`;
+    const state = this.posture.state;
+    // Right after a reminder the tab title says what it was about, so a sound alone is never a mystery.
+    const r = s.lastReminder;
+    document.title = r && Date.now() < this.flashUntil ? `⚠ ${r.title} · Jejeg` : `${WORDS[state]} · Jejeg`;
     const d = this.posture.smooth;
     drawFavicon(state, d?.lean ?? 0, -(d?.slump ?? 0));
   }

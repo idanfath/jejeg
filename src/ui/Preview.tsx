@@ -5,8 +5,12 @@ import { engine } from '../engine/engine';
 export function Preview({ width = 280 }: { width?: number }) {
   const video = useRef<HTMLVideoElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const stream = engine.mediaStream;
   useEffect(() => {
-    if (video.current && engine.mediaStream) { video.current.srcObject = engine.mediaStream; video.current.play().catch(() => {}); }
+    const v = video.current;
+    if (v && stream && v.srcObject !== stream) { v.srcObject = stream; v.play().catch(() => {}); }
+  }, [stream]);
+  useEffect(() => {
     let raf = 0;
     const loop = () => {
       const b = engine.live.box, el = box.current;
@@ -21,7 +25,7 @@ export function Preview({ width = 280 }: { width?: number }) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  });
+  }, []);
   return (
     <div className="relative overflow-hidden rounded-md border-2 border-ink bg-ink" style={{ width, aspectRatio: '4 / 3' }}>
       <video ref={video} muted playsInline className="h-full w-full object-cover" style={{ transform: 'scaleX(-1)' }} />
