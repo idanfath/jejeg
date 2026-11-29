@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export type Route = '/' | '/setup' | '/app' | '/stats';
+export type Route = '/' | '/setup' | '/app' | '/stats' | '/debug';
 const subscribe = (fn: () => void) => { addEventListener('popstate', fn); return () => removeEventListener('popstate', fn); };
 const get = () => location.pathname;
 
