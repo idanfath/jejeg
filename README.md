@@ -1,45 +1,120 @@
+<div align="center">
+
 # Jejeg
 
-A spirit level for your back. Jejeg watches head position and blink rate through the webcam, entirely in the browser,
-and reminds you when you slouch, stop blinking, or have been staring at the screen for 20 minutes.
-No account, no server, nothing uploaded. Desktop Chrome/Edge only.
+**A spirit level for your back.**
 
-## Run
+Jejeg watches your head, shoulders and blinks through the webcam, entirely in the browser,
+and speaks up when you slouch, tilt, stop blinking, or stare at the screen for too long.
 
-```sh
-pnpm install
-pnpm dev            # copies MediaPipe WASM to public/wasm and downloads the face model once
-pnpm test           # unit tests for the fallback state machine, posture, blink and reminder logic
-pnpm build          # static site in dist/ (Vercel: vercel.json has the SPA rewrites)
-```
+No account · No server · Nothing uploaded · Desktop Chrome & Edge
 
-End-to-end with a fake camera (needs Chrome and a `.y4m` video of a face):
+<img src="docs/screenshots/welcome.png" alt="Jejeg welcome screen: 'Duduk jejeg.' next to a round spirit level" width="860">
 
-```sh
-pnpm build && pnpm vite preview --port 4173 &
-node scripts/e2e.mjs http://localhost:4173 face.y4m e2e-out
-```
+</div>
+
+---
+
+*Jejeg* is Javanese for "upright, standing straight". The whole app is one instrument: a round bubble level.
+Sit the way you sat when you calibrated, and the bubble rests in the centre. Slump, and it slides down; tilt, and
+it drifts sideways. Stay past the line long enough, and a voice tells you what is wrong, so you never have to look.
+
+## Screens
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/monitor-dark.png" alt="Monitor, upright, dark theme"></td>
+    <td width="50%"><img src="docs/screenshots/monitor-slouch.png" alt="Monitor while slouching: the word Bungkuk in red, bubble below the ring"></td>
+  </tr>
+  <tr>
+    <td><b>Pantau.</b> Upright: the bubble rests in the centre. Follows the system light/dark theme.</td>
+    <td><b>Bungkuk.</b> Past the dotted ring the bubble and the word turn red; the reminder waits for the delay you set.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/stats.png" alt="Summary: today's per-minute tape and seven-day bars"></td>
+    <td><img src="docs/screenshots/settings.png" alt="Settings drawer"></td>
+  </tr>
+  <tr>
+    <td><b>Ringkasan.</b> Today as a measuring tape, one mark per minute, plus the last seven days. <i>(Shown with sample history.)</i></td>
+    <td><b>Setelan.</b> Sensitivity, delay, blink and 20-20-20 reminders, voice persona, volume, notifications.</td>
+  </tr>
+</table>
+
+## What it does
+
+| | |
+|---|---|
+| **Slouch** | Head lower, closer to the screen, or pitched down compared with your calibration. With the camera at the side, the ear-to-shoulder neck angle is used as well. |
+| **Tilt** | Head tilted towards a shoulder, or the shoulder line tilted when you lean on one elbow. Turning to a second monitor does not count. |
+| **Blinks** | Blinks per minute against your own calibrated eye. Paused automatically when the face is turned too far to read. Optional. |
+| **20-20-20** | Every 20 minutes of screen time: look 6 m away for 20 seconds. Walking away resets the clock. |
+| **Voice reminders** | Spoken in Indonesian or English by one of eight personas, five lightly varied lines each, so it never sounds like a looped alarm. Or a soft chime, or silence. |
+| **Background** | Keeps working when you switch tabs or minimise the window. |
 
 ## How it works
 
-- **Detection** runs in a module worker: `MediaStreamTrackProcessor` frames → MediaPipe FaceLandmarker at 10 fps
-  (`src/engine/worker.ts`). Worker timers are not throttled in hidden tabs, so its 1 s stats message is the app heartbeat.
-- **Posture** is relative to a calibration ("Kalibrasi"), so the camera does not have to face you
-  (`src/engine/posture.ts`). Slump = head lower in frame + closer to the camera + pitched down. Lean = roll.
-  Yaw is ignored (and the face scale is corrected for it), so looking at a second screen is not slouching.
-  If the face disappears right after dropping, or from the bottom edge of the frame, it counts as slouching
-  (head bent below the frame) for up to 2 minutes instead of "away".
-- **Blinks** are counted only while the face is turned less than 35° from the camera; otherwise the rate shows "—"
-  instead of a false low number. The blink threshold is calibrated per user.
-- **Background fallback** (`src/engine/fallback.ts`), decided in Fase 0:
-  B (worker) → B+audio (inaudible tone exempts the tab from throttling) when the worker drops below 8 fps for 5 s while hidden
-  → A+audio (main-thread loop, blink counting off) after 10 s more → paused with one notification.
-  Becoming visible returns to B. Mode changes are logged to `localStorage` (`jejeg.modelog`).
-- **Reminders** are spoken by a voice persona (Indonesian: Zan, Indah, Siti, Rijki; English: Jacob, Clara, Courtney,
-  Vance), each with 5 lightly varied lines per reminder, played at random without immediate repeats. Clips live in
-  `public/voice/<lang>/<persona>/<kind>-<n>.mp3`; after adding clips run `node scripts/voice-manifest.mjs`. A reminder a
-  persona has no clip for plays the selected chime. The tab title and Monitor page always show what the reminder was.
-  Voices: ElevenLabs (free tier: attribution required, non-commercial). Browser speech synthesis is not used: Chrome on
-  Linux exposes no voices unless launched with `--enable-speech-dispatcher`.
-- **Storage**: `localStorage` only — settings, the zero, and per-day totals plus a per-minute timeline (30 days kept).
-- **Offline**: `public/sw.js` caches the 14 MB WASM + model after the first load.
+```
+webcam ──► MediaStreamTrackProcessor ──► module worker
+                                          ├─ FaceLandmarker  10 fps  → eye line, nose, head pose, blink
+                                          └─ PoseLandmarker   2 fps  → ears, shoulders
+                                                     │
+                                  features ──► posture (vs. calibration) ──► reminders ──► voice / chime / notification
+```
+
+- **Everything is relative to a calibration** ("Kalibrasi"): five seconds of sitting straight. The camera can be in front,
+  at an angle, or at the side; Jejeg learns the camera angle from where your face points during calibration
+  (`src/engine/posture.ts`, `src/engine/shoulders.ts`).
+- **Face + shoulders, weighted by camera angle.** Each signal is measured against its own calibration and weighted by how
+  well the camera can see it: shoulder tilt from the front, the neck angle from the side, corrected for foreshortening
+  in between. The strongest signal wins. If the shoulders are out of frame, it falls back to the face alone.
+- **Tilt is real head roll**, taken from the 3D head pose rather than the 2D eye line, so turning or sitting off-centre
+  does not read as leaning.
+- **Bending out of frame counts as slouching**: if the face disappears right after dropping, or from the bottom edge,
+  that is a slouch, not "away" (for up to 2 minutes).
+- **Background fallback** (`src/engine/fallback.ts`): worker → worker + inaudible tone (exempts the tab from throttling)
+  → main-thread loop → paused with one notification. A watchdog restarts detection if the model stalls.
+- **Storage** is `localStorage` only: settings, the calibration, and per-day totals with a per-minute timeline (30 days).
+- **Offline**: a service worker caches the WASM runtime and models (about 20 MB, once) after the first visit.
+
+## Run it
+
+```sh
+pnpm install
+pnpm dev     # copies the MediaPipe WASM and downloads the face + pose models into public/ on first run
+pnpm test    # posture, shoulders, blink, reminders, fallback state machine
+pnpm build   # static site in dist/; vercel.json has the SPA rewrites and cache headers
+```
+
+End-to-end with a fake camera (Chrome plus a `.y4m` video of a face):
+
+```sh
+pnpm build && pnpm preview --port 4173 &
+node scripts/e2e.mjs http://localhost:4173 face.y4m e2e-out
+```
+
+`/debug` (not linked anywhere) shows the face-only reading next to face + shoulders, with the raw numbers, for tuning.
+
+## Project layout
+
+```
+src/
+  engine/        detection, posture, reminders, audio, storage (no React)
+    worker.ts      module worker: frames → face + pose models
+    features.ts    landmarks → per-frame measurements (head pose, blink, face box)
+    shoulders.ts   pose model, shoulder measurements, camera-angle weighting
+    posture.ts     calibration, deviation, smoothing + hysteresis
+    reminders.ts   when to remind: slouch/tilt delay, low blink rate, 20-20-20
+    fallback.ts    background-tab state machine
+    audio.ts       chimes (synthesised), voice clips, one sound at a time
+  ui/            React screens: Welcome, Setup, Monitor, Stats, Settings, Level (the spirit level), Debug
+public/voice/    voice clips: <lang>/<persona>/<kind>-<n>.mp3
+scripts/         asset fetch, voice manifest, icons, e2e
+```
+
+Adding voice clips: drop them in `public/voice/…` and run `node scripts/voice-manifest.mjs`.
+
+## Credits
+
+- Face and pose tracking: [MediaPipe Tasks Vision](https://ai.google.dev/edge/mediapipe) (Apache 2.0), self-hosted.
+- Voices: generated with [ElevenLabs](https://elevenlabs.io) (free tier: attribution required, non-commercial use).
+- Type: [Archivo](https://fonts.google.com/specimen/Archivo) (OFL), self-hosted via Fontsource.

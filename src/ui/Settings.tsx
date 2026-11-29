@@ -90,6 +90,7 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
           )}
         </div>
         <p className="mt-8 text-sm text-ink-2">Jejeg tidak memakai akun maupun server. Semua setelan dan riwayat hanya tersimpan di browser ini.</p>
+        <p className="mt-2 text-sm text-ink-2">Suara pengingat dibuat dengan <a className="link" href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a>. Deteksi wajah dan bahu memakai <a className="link" href="https://ai.google.dev/edge/mediapipe" target="_blank" rel="noopener noreferrer">MediaPipe</a>.</p>
       </div>
     </div>
   );
