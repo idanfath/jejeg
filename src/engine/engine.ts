@@ -178,7 +178,8 @@ class Engine {
     this.startWorker();
   }
 
-  private teardown() {
+  /** Stops the camera completely (the webcam light goes off) and the detection worker. */
+  private releaseCamera() {
     this.loop?.stop(); this.loop = null;
     this.stopTone?.(); this.stopTone = null;
     this.worker?.postMessage({ type: 'stop' });
@@ -188,8 +189,10 @@ class Engine {
     this.video?.remove(); this.video = null;
     this.fallback = new FallbackMachine();
     this.live.dev = null; this.live.face = false; this.live.box = null;
-    this.set({ camera: 'off', model: 'idle', monitoring: false, mode: 'B', state: 'absent', face: false });
+    this.set({ camera: 'off', model: 'idle', mode: 'B', state: 'absent', face: false });
   }
+
+  private teardown() { this.releaseCamera(); this.set({ monitoring: false, userPaused: false }); }
 
   // ---- calibration: "set the zero" ----
   calibrate(ms = 5000, onProgress?: (p: number) => void): Promise<{ baseline: Baseline; warnings: string[] } | { error: 'noface' }> {
@@ -227,17 +230,28 @@ class Engine {
     this.set({ monitoring: true, userPaused: false });
     return true;
   }
-  setPaused(p: boolean) {
-    this.worker?.postMessage({ type: p ? 'pause' : 'resume' });
-    if (p) { this.loop?.stop(); this.loop = null; this.stopTone?.(); this.stopTone = null; this.fallback = new FallbackMachine(); this.posture.update(Date.now(), null); }
-    this.set({ userPaused: p, mode: 'B', state: p ? 'absent' : this.snap.state });
+  /** Pausing turns the camera off entirely; resuming opens it again (the model reload is cached, about a second). */
+  async setPaused(p: boolean) {
+    if (p) {
+      this.releaseCamera();
+      this.posture.update(Date.now(), null);
+      this.set({ userPaused: true });
+    } else {
+      this.set({ userPaused: false });
+      if (!(await this.startCamera())) this.set({ userPaused: true });
+    }
     this.updateChrome();
   }
+  /** Leave setup without monitoring: nothing should keep the camera open. */
+  releaseIfIdle() { if (!this.snap.monitoring) { this.rec.flush(); this.releaseCamera(); } }
   stopAll() { this.rec.flush(); this.teardown(); this.updateChrome(); }
 
   setSettings(p: Partial<Settings>) { const s = { ...this.snap.settings, ...p }; saveSettings(s); setVolume(s.volume); setVoice(s.voiceLang, s.persona[s.voiceLang]); this.set({ settings: s }); }
-  /** Lets the user hear/see what each reminder looks like (Settings). */
-  testReminder(kind: ReminderKind = 'slouch') { this.fire(kind); }
+  /** Settings preview: plays the reminder sound only. No notification, no history, no "last reminder". */
+  previewSound(kind: ReminderKind) {
+    const s = this.snap.settings;
+    if (s.sound === 'voice') playVoice(kind, s.chime); else if (s.sound === 'chime') chime(s.chime);
+  }
   wipe() { this.stopAll(); wipeAll(); this.rec = new DayRecorder(); this.modeLog = []; this.applyBaseline(null); this.set({ settings: loadSettings(), today: { ...this.rec.day } }); }
 
   // ---- per frame (~10 Hz in B, ~5 Hz in A) ----

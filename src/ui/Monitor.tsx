@@ -75,7 +75,7 @@ export function Monitor() {
 
 function detail(s: ReturnType<typeof engine.getSnapshot>, live: boolean) {
   if (!s.monitoring) return s.camera === 'starting' ? 'Menyalakan kamera…' : 'Kalibrasi sudah tersimpan. Tekan mulai.';
-  if (s.userPaused) return 'Dijeda. Tidak ada yang dicatat.';
+  if (s.userPaused) return 'Dijeda. Kamera mati dan tidak ada yang dicatat.';
   if (s.mode === 'paused') return 'Pemantauan berhenti sementara.';
   if (s.model !== 'ready') return 'Memuat model…';
   if (!live) return '';

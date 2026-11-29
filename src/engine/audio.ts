@@ -37,37 +37,56 @@ function out() {
 export function setVolume(v: number) { volume = Math.max(0, Math.min(1, v)); if (master) master.gain.value = volume; }
 
 /** One decaying sine partial: the building block of the chimes. */
-function partial(t: number, freq: number, gain: number, decay: number, attack = 0.004) {
+function partial(dest: AudioNode, t: number, freq: number, gain: number, decay: number, attack = 0.004) {
   const c = context(), o = c.createOscillator(), g = c.createGain();
   o.frequency.value = freq;
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(gain, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
-  o.connect(g).connect(out());
+  o.connect(g).connect(dest);
   o.start(t); o.stop(t + decay + 0.05);
 }
 
 export type Chime = 'ketuk' | 'lonceng' | 'marimba' | 'kaca';
 export const CHIMES: { id: Chime; name: string }[] = [
-  { id: 'ketuk', name: 'Ketuk' }, { id: 'lonceng', name: 'Lonceng' }, { id: 'marimba', name: 'Marimba' }, { id: 'kaca', name: 'Kaca' },
+  { id: 'ketuk', name: 'Ketukan' }, { id: 'lonceng', name: 'Lonceng' }, { id: 'marimba', name: 'Marimba' }, { id: 'kaca', name: 'Gelas' },
 ];
+
+// Only one reminder sound plays at a time. Each sound gets its own bus; starting a new one fades the old bus out,
+// so rapid clicks on presets/personas never stack up.
+let bus: GainNode | null = null;
+let playToken = 0;
+function newBus() {
+  const c = context(), now = c.currentTime;
+  if (bus) {
+    const old = bus;
+    old.gain.setTargetAtTime(0, now, 0.015);
+    setTimeout(() => { try { old.disconnect(); } catch { /* gone */ } }, 200);
+  }
+  bus = c.createGain();
+  bus.connect(out());
+  return bus;
+}
+export function stopSounds() { playToken++; if (bus) { const b = bus; bus = null; b.gain.setTargetAtTime(0, context().currentTime, 0.015); setTimeout(() => { try { b.disconnect(); } catch { /* gone */ } }, 200); } }
 
 /** Short, quiet, acoustic-sounding cues built from a few sine partials (no samples, no beeps). */
 export function chime(id: Chime) {
   try {
+    playToken++;
+    const dst = newBus();
     const t = context().currentTime + 0.01;
     switch (id) {
       case 'ketuk': // knuckle on a wooden bench: low body + short knock
-        partial(t, 196, 0.5, 0.18, 0.002); partial(t, 523, 0.25, 0.06, 0.001); partial(t, 1307, 0.08, 0.025, 0.001);
+        partial(dst, t, 196, 0.5, 0.18, 0.002); partial(dst, t, 523, 0.25, 0.06, 0.001); partial(dst, t, 1307, 0.08, 0.025, 0.001);
         break;
       case 'lonceng': // small brass bell: inharmonic partials, long soft tail
-        for (const [r, g, d] of [[1, 0.32, 2.4], [2.0, 0.12, 1.6], [2.76, 0.1, 1.1], [5.4, 0.04, 0.5]] as const) partial(t, 784 * r, g, d, 0.006);
+        for (const [r, g, d] of [[1, 0.32, 2.4], [2.0, 0.12, 1.6], [2.76, 0.1, 1.1], [5.4, 0.04, 0.5]] as const) partial(dst, t, 784 * r, g, d, 0.006);
         break;
       case 'marimba': // two wooden bars, a falling third
-        for (const [dt, f] of [[0, 659.3], [0.16, 523.3]] as const) { partial(t + dt, f, 0.4, 0.7, 0.003); partial(t + dt, f * 3.93, 0.08, 0.12, 0.002); }
+        for (const [dt, f] of [[0, 659.3], [0.16, 523.3]] as const) { partial(dst, t + dt, f, 0.4, 0.7, 0.003); partial(dst, t + dt, f * 3.93, 0.08, 0.12, 0.002); }
         break;
       case 'kaca': // fingertip on a glass
-        partial(t, 1568, 0.18, 1.2, 0.002); partial(t, 1568 * 2.71, 0.05, 0.5, 0.002);
+        partial(dst, t, 1568, 0.18, 1.2, 0.002); partial(dst, t, 1568 * 2.71, 0.05, 0.5, 0.002);
         break;
     }
   } catch { /* ignore */ }
@@ -103,11 +122,13 @@ export const preloadVoice = () => setVoice(voiceSel.lang, voiceSel.persona);
 
 /** Plays a random variant of the reminder in the selected persona's voice; the chime if that line was never recorded. */
 export async function playVoice(kind: VoiceKind, fallback: Chime, sel = voiceSel) {
+  const token = ++playToken;
   const n = pickVariant(sel.lang, sel.persona, kind);
   const buf = n ? await loadClip(clipUrl(sel.lang, sel.persona, kind, n)) : null;
+  if (token !== playToken) return; // a newer sound was requested while this clip was loading
   if (!buf) { chime(fallback); return; }
-  const c = context(), src = c.createBufferSource();
+  const src = context().createBufferSource();
   src.buffer = buf;
-  src.connect(out());
+  src.connect(newBus());
   src.start();
 }

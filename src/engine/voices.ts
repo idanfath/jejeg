@@ -7,16 +7,16 @@ export interface Persona { id: string; name: string; desc: string }
 
 export const PERSONAS: Record<VoiceLang, Persona[]> = {
   id: [
-    { id: 'zan', name: 'Zan', desc: 'pria, tenang, dewasa' },
-    { id: 'indah', name: 'Indah', desc: 'wanita, lembut, perhatian' },
-    { id: 'siti', name: 'Siti', desc: 'wanita, santai' },
-    { id: 'rijki', name: 'Rijki', desc: 'pria, ceplas-ceplos' },
+    { id: 'zan', name: 'Zan', desc: 'Pria, tenang dan dewasa' },
+    { id: 'indah', name: 'Indah', desc: 'Wanita, lembut dan perhatian' },
+    { id: 'siti', name: 'Siti', desc: 'Wanita, santai seperti teman' },
+    { id: 'rijki', name: 'Rijki', desc: 'Pria, blak-blakan dan jenaka' },
   ],
   en: [
-    { id: 'jacob', name: 'Jacob', desc: 'pria, calm mentor' },
-    { id: 'clara', name: 'Clara', desc: 'wanita, gentle' },
-    { id: 'courtney', name: 'Courtney', desc: 'wanita, casual friend' },
-    { id: 'vance', name: 'Vance', desc: 'pria, cheeky buddy' },
+    { id: 'jacob', name: 'Jacob', desc: 'Pria, tenang seperti mentor' },
+    { id: 'clara', name: 'Clara', desc: 'Wanita, lembut' },
+    { id: 'courtney', name: 'Courtney', desc: 'Wanita, santai seperti teman' },
+    { id: 'vance', name: 'Vance', desc: 'Pria, iseng dan jenaka' },
   ],
 };
 

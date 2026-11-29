@@ -29,47 +29,42 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
           <button className="btn" onClick={onClose}>Tutup</button>
         </div>
 
-        <Field label="Kepekaan" hint="Seberapa jauh dari posisi kalibrasi sebelum dianggap bungkuk.">
+        <Field label="Sensitivitas" hint="Seberapa jauh kepala boleh bergeser dari posisi kalibrasi sebelum dianggap bungkuk.">
           <Seg value={s.settings.sensitivity} onChange={(v) => set({ sensitivity: v })} options={[[0.75, 'Longgar'], [1, 'Sedang'], [1.35, 'Ketat']]} />
         </Field>
-        <Field label="Ingatkan bungkuk setelah" hint="Bungkuk sebentar itu wajar.">
-          <Seg value={s.settings.slouchDelaySec} onChange={(v) => set({ slouchDelaySec: v })} options={[[15, '15 d'], [30, '30 d'], [60, '1 m'], [120, '2 m']]} />
+        <Field label="Waktu tunggu" hint="Pengingat baru muncul kalau kamu bungkuk lebih lama dari ini.">
+          <Seg value={s.settings.slouchDelaySec} onChange={(v) => set({ slouchDelaySec: v })} options={[[15, '15 detik'], [30, '30 detik'], [60, '1 menit'], [120, '2 menit']]} />
         </Field>
-        <Field label="Kedip dianggap jarang di bawah" hint="Normalnya sekitar 15 sampai 20 kali per menit; saat menatap layar bisa turun jauh.">
-          <Seg value={s.settings.lowBlinkPerMin} onChange={(v) => set({ lowBlinkPerMin: v })} options={[[6, '6/m'], [8, '8/m'], [10, '10/m']]} />
+        <Field label="Batas kedip" hint="Biasanya orang berkedip 15–20 kali per menit. Saat menatap layar, angkanya bisa turun jauh.">
+          <Seg value={s.settings.lowBlinkPerMin} onChange={(v) => set({ lowBlinkPerMin: v })} options={[[6, '6 / menit'], [8, '8 / menit'], [10, '10 / menit']]} />
         </Field>
-        <Toggle label="Pengingat 20-20-20" hint="Setiap 20 menit di depan layar, lihat 6 meter jauhnya selama 20 detik." value={s.settings.twenty} onChange={(v) => set({ twenty: v })} />
-        <Field label="Suara pengingat" hint="Suara: pengingatnya diucapkan, jadi kamu tahu isinya tanpa melihat layar. Bunyi: nada pendek saja.">
-          <div className="flex flex-wrap items-center gap-3">
-            <Seg value={s.settings.sound} onChange={(v) => { unlockAudio(); set({ sound: v }); }} options={[['voice', 'Suara'], ['chime', 'Bunyi'], ['off', 'Mati']]} />
-          </div>
+        <Toggle label="Istirahat mata 20-20-20" hint="Tiap 20 menit di depan layar, lihat benda sejauh 6 meter selama 20 detik." value={s.settings.twenty} onChange={(v) => set({ twenty: v })} />
+
+        <Field label="Pengingat" hint="Dengan suara, isi pengingat langsung terdengar tanpa perlu melihat layar.">
+          <Seg value={s.settings.sound} onChange={(v) => { unlockAudio(); set({ sound: v }); }} options={[['voice', 'Suara'], ['chime', 'Nada'], ['off', 'Senyap']]} />
+
           {s.settings.sound === 'voice' && <VoicePicker />}
+
           {s.settings.sound === 'chime' && (
-            <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Jenis bunyi">
-              {CHIMES.map((c) => (
-                <button key={c.id} role="radio" aria-checked={s.settings.chime === c.id}
-                  onClick={() => { unlockAudio(); set({ chime: c.id }); chime(c.id); }}
-                  className={`rounded-full border-2 px-3 py-1 text-[15px] ${s.settings.chime === c.id ? 'border-ink bg-ink text-bg' : 'border-rule hover:border-ink'}`}>{c.name}</button>
-              ))}
-            </div>
+            <Sub label="Jenis nada">
+              <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Jenis nada">
+                {CHIMES.map((c) => (
+                  <Chip key={c.id} on={s.settings.chime === c.id} onClick={() => { unlockAudio(); set({ chime: c.id }); chime(c.id); }}>{c.name}</Chip>
+                ))}
+              </div>
+            </Sub>
           )}
+
           {s.settings.sound !== 'off' && (
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-[15px]">
-              <span className="w-16 text-ink-2">Tes</span>
-              {([['slouch', 'Bungkuk'], ['lean', 'Miring'], ['blink', 'Kedip'], ['twenty', '20-20-20']] as const).map(([k, l]) => (
-                <button key={k} className="rounded-full border-2 border-rule px-3 py-1 hover:border-ink" onClick={() => { unlockAudio(); engine.testReminder(k); }}>{l}</button>
-              ))}
-            </div>
-          )}
-          {s.settings.sound !== 'off' && (
-            <label className="mt-4 flex items-center gap-3 text-[15px]">
-              <span className="w-16 text-ink-2">Volume</span>
-              <input type="range" min={0} max={100} step={5} value={Math.round(s.settings.volume * 100)} className="w-48 accent-[var(--ink)]"
-                onChange={(e) => set({ volume: +e.target.value / 100 })}
-                onPointerUp={() => { unlockAudio(); chime(s.settings.sound === 'chime' ? s.settings.chime : 'ketuk'); }}
-                onKeyUp={() => chime(s.settings.sound === 'chime' ? s.settings.chime : 'ketuk')} />
-              <span className="narrow w-10 text-right font-bold">{Math.round(s.settings.volume * 100)}%</span>
-            </label>
+            <Sub label="Volume">
+              <div className="flex items-center gap-3">
+                <input type="range" min={0} max={100} step={5} value={Math.round(s.settings.volume * 100)} aria-label="Volume" className="w-full accent-[var(--ink)]"
+                  onChange={(e) => set({ volume: +e.target.value / 100 })}
+                  onPointerUp={() => { unlockAudio(); engine.previewSound('slouch'); }}
+                  onKeyUp={() => engine.previewSound('slouch')} />
+                <span className="narrow w-12 shrink-0 text-right font-bold">{Math.round(s.settings.volume * 100)}%</span>
+              </div>
+            </Sub>
           )}
         </Field>
 
@@ -79,7 +74,7 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
             <button className="btn w-full justify-center" onClick={() => setConfirm(true)}>Hapus semua data</button>
           ) : (
             <div className="border-2 border-red p-4">
-              <p>Kalibrasi, setelan, dan semua riwayat di browser ini akan dihapus. Kamera dimatikan.</p>
+              <p>Kalibrasi, setelan, dan seluruh riwayat di browser ini akan dihapus, lalu kamera dimatikan.</p>
               <div className="mt-4 flex gap-3">
                 <button className="btn" style={{ borderColor: 'var(--red)', color: 'var(--red)' }} onClick={() => { engine.wipe(); onClose(); navigate('/', true); }}>Hapus</button>
                 <button className="btn" onClick={() => setConfirm(false)}>Batal</button>
@@ -87,7 +82,7 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
             </div>
           )}
         </div>
-        <p className="mt-8 text-sm text-ink-2">Tidak ada akun dan tidak ada server. Semua angka di sini disimpan di browser ini saja.</p>
+        <p className="mt-8 text-sm text-ink-2">Jejeg tidak memakai akun maupun server. Semua setelan dan riwayat hanya tersimpan di browser ini.</p>
       </div>
     </div>
   );
@@ -105,10 +100,10 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 function Seg<T extends string | number>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
   return (
-    <div className="inline-flex border-2 border-ink" role="radiogroup">
+    <div className="grid w-full auto-cols-fr grid-flow-col border-2 border-ink" role="radiogroup">
       {options.map(([v, l]) => (
         <button key={v} role="radio" aria-checked={value === v} onClick={() => onChange(v)}
-          className={`px-4 py-2 text-[15px] ${value === v ? 'bg-ink text-bg' : 'hover:bg-bg-2'}`}>{l}</button>
+          className={`px-2 py-2 text-[15px] ${value === v ? 'bg-ink text-bg' : 'hover:bg-bg-2'}`}>{l}</button>
       ))}
     </div>
   );
@@ -135,23 +130,39 @@ function VoicePicker() {
     playVoice('slouch', s.settings.chime, { lang: l, persona: id });
   };
   return (
-    <div className="mt-4">
-      <Seg value={lang} onChange={(l) => pick(l, s.settings.persona[l])} options={[['id', 'Indonesia'], ['en', 'English']]} />
-      <div className="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Persona suara">
-        {PERSONAS[lang].map((p) => {
-          const cov = coverage(lang, p.id);
-          return (
+    <>
+      <Sub label="Bahasa">
+        <Seg value={lang} onChange={(l) => pick(l, s.settings.persona[l])} options={[['id', 'Indonesia'], ['en', 'English']]} />
+      </Sub>
+      <Sub label="Pengisi suara">
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Pengisi suara">
+          {PERSONAS[lang].map((p) => (
             <button key={p.id} role="radio" aria-checked={current === p.id} onClick={() => pick(lang, p.id)}
               className={`border-2 px-3 py-2 text-left ${current === p.id ? 'border-ink bg-ink text-bg' : 'border-rule hover:border-ink'}`}>
               <span className="block font-semibold">{p.name}</span>
-              <span className={`block text-sm ${current === p.id ? 'opacity-80' : 'text-ink-2'}`}>{p.desc}{cov < 5 ? ` · ${cov}/5 terekam` : ''}</span>
+              <span className={`block text-sm ${current === p.id ? 'opacity-80' : 'text-ink-2'}`}>{p.desc}</span>
             </button>
-          );
-        })}
-      </div>
-      {PERSONAS[lang].some((p) => coverage(lang, p.id) < 5) && (
-        <p className="mt-2 text-sm text-ink-2">Pengingat yang belum terekam memakai bunyi pilihanmu.</p>
-      )}
-    </div>
+          ))}
+        </div>
+      </Sub>
+      <Sub label="Dengarkan contoh">
+        <div className="grid grid-cols-4 gap-2">
+          {([['slouch', 'Bungkuk'], ['lean', 'Miring'], ['blink', 'Kedip'], ['twenty', 'Istirahat']] as const).map(([k, l]) => (
+            <Chip key={k} onClick={() => { unlockAudio(); engine.previewSound(k); }}>{l}</Chip>
+          ))}
+        </div>
+      </Sub>
+    </>
+  );
+}
+
+function Sub({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div className="mt-5"><p className="mb-2 text-sm text-ink-2">{label}</p>{children}</div>;
+}
+
+function Chip({ on, onClick, children }: { on?: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button role={on !== undefined ? 'radio' : undefined} aria-checked={on !== undefined ? on : undefined} onClick={onClick}
+      className={`border-2 px-2 py-1.5 text-center text-[15px] ${on ? 'border-ink bg-ink text-bg' : 'border-rule hover:border-ink'}`}>{children}</button>
   );
 }

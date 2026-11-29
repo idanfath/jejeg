@@ -10,6 +10,7 @@ const STEPS = ['Kamera', 'Notifikasi', 'Kalibrasi'];
 
 export function Setup() {
   const s = useEngine();
+  useEffect(() => () => engine.releaseIfIdle(), []);
   const [step, setStep] = useState(() => (new URLSearchParams(location.search).get('step') === 'zero' && s.baseline ? 2 : 0));
   return (
     <main className="max-w-5xl px-4 pb-16 pt-4 sm:px-10">
