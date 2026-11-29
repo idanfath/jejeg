@@ -7,16 +7,16 @@ No account, no server, nothing uploaded. Desktop Chrome/Edge only.
 ## Run
 
 ```sh
-npm install
-npm run dev        # copies MediaPipe WASM to public/wasm and downloads the face model once
-npm test           # unit tests for the fallback state machine, posture, blink and reminder logic
-npm run build      # static site in dist/ (Vercel: vercel.json has the SPA rewrites)
+pnpm install
+pnpm dev            # copies MediaPipe WASM to public/wasm and downloads the face model once
+pnpm test           # unit tests for the fallback state machine, posture, blink and reminder logic
+pnpm build          # static site in dist/ (Vercel: vercel.json has the SPA rewrites)
 ```
 
 End-to-end with a fake camera (needs Chrome and a `.y4m` video of a face):
 
 ```sh
-npm run build && npx vite preview --port 4173 &
+pnpm build && pnpm vite preview --port 4173 &
 node scripts/e2e.mjs http://localhost:4173 face.y4m e2e-out
 ```
 
