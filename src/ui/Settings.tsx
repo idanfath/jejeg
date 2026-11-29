@@ -75,6 +75,10 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
 
         <NotifyToggle />
 
+        <Field label="Tema" hint="Otomatis mengikuti pengaturan terang atau gelap di sistem.">
+          <Seg value={s.settings.theme} onChange={(v) => set({ theme: v })} options={[['auto', 'Otomatis'], ['light', 'Terang'], ['dark', 'Gelap']]} />
+        </Field>
+
         <div className="mt-10 space-y-3 border-t-2 border-ink pt-6">
           <button className="btn w-full justify-center" onClick={() => { onClose(); navigate('/setup?step=zero'); }}>Kalibrasi ulang</button>
           {!confirm ? (

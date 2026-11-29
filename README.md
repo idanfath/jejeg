@@ -76,7 +76,7 @@ webcam ──► MediaStreamTrackProcessor ──► module worker
 - **Background fallback** (`src/engine/fallback.ts`): worker → worker + inaudible tone (exempts the tab from throttling)
   → main-thread loop → paused with one notification. A watchdog restarts detection if the model stalls.
 - **Storage** is `localStorage` only: settings, the calibration, and per-day totals with a per-minute timeline (30 days).
-- **Offline**: a service worker caches the WASM runtime and models (about 20 MB, once) after the first visit.
+- **Offline**: a service worker caches the WASM runtime and models (about 25 MB, once) after the first visit.
 
 ## Run it
 

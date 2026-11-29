@@ -41,8 +41,10 @@ export interface Settings {
   voiceLang: 'id' | 'en';
   persona: { id: string; en: string };
   twenty: boolean;
+  /** auto = follow the system light/dark setting */
+  theme: 'auto' | 'light' | 'dark';
 }
 
-export const DEFAULT_SETTINGS: Settings = { sensitivity: 1, slouchDelaySec: 30, blinkReminder: true, lowBlinkPerMin: 8, notify: true, sound: 'voice', chime: 'lonceng', volume: 0.8, voiceLang: 'id', persona: { id: 'zan', en: 'jacob' }, twenty: true };
+export const DEFAULT_SETTINGS: Settings = { sensitivity: 1, slouchDelaySec: 30, blinkReminder: true, lowBlinkPerMin: 8, notify: true, sound: 'voice', chime: 'lonceng', volume: 0.8, voiceLang: 'id', persona: { id: 'zan', en: 'jacob' }, twenty: true, theme: 'auto' };
 
 export const BLINK_MAX_YAW = 35; // deg; beyond this one eye is foreshortened and blink scores are unreliable

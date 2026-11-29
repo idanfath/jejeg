@@ -7,6 +7,7 @@ import { Setup } from './ui/Setup';
 import { Stats } from './ui/Stats';
 import { Welcome } from './ui/Welcome';
 import { supportCheck, useEngine } from './ui/useEngine';
+import { applyTheme } from './theme';
 
 const support = supportCheck();
 const Debug = lazy(() => import('./ui/Debug').then((m) => ({ default: m.Debug })));
@@ -15,6 +16,7 @@ export function App() {
   const route = useRoute();
   const s = useEngine();
   const [settings, setSettings] = useState(false);
+  useEffect(() => applyTheme(s.settings.theme), [s.settings.theme]);
 
   // Returning users (zero already set) skip the welcome page.
   useEffect(() => { if (route === '/' && s.baseline && support.ok) navigate('/app', true); }, [route, s.baseline]);
