@@ -9,7 +9,7 @@ and speaks up when you slouch, tilt, stop blinking, or stare at the screen for t
 
 No account · No server · Nothing uploaded · Desktop Chrome & Edge
 
-**[jejeg.vercel.app](https://jejeg.vercel.app)**
+**[jejeg.zidanbox.com](https://jejeg.zidanbox.com)**
 
 <img src="docs/screenshots/welcome.png" alt="Jejeg welcome screen: 'Duduk jejeg.' next to a round spirit level" width="860">
 
