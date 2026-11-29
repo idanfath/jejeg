@@ -1,5 +1,5 @@
 // The detection engine lives outside React, so navigating between pages never interrupts it.
-import { speak, startQuietTone, tok } from './audio';
+import { playVoice, startQuietTone, tok } from './audio';
 import { BlinkCounter, BlinkRate } from './blink';
 import { FallbackMachine, type Transition } from './fallback';
 import { drawFavicon } from './favicon';
@@ -304,7 +304,7 @@ class Engine {
     const [title, body, line] = MESSAGES[kind];
     notify(title, body, 'jejeg-' + kind);
     const snd = this.snap.settings.sound;
-    if (snd === 'voice') speak(line); else if (snd === 'tok') tok();
+    if (snd === 'voice') playVoice(kind, line); else if (snd === 'tok') tok();
     if (kind === 'twenty') this.rec.addBreak();
     this.flashUntil = Date.now() + 15_000;
     this.set({ lastReminder: { kind, title, body, t: Date.now() } });

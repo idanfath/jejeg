@@ -36,6 +36,8 @@ node scripts/e2e.mjs http://localhost:4173 face.y4m e2e-out
   → A+audio (main-thread loop, blink counting off) after 10 s more → paused with one notification.
   Becoming visible returns to B. Mode changes are logged to `localStorage` (`jejeg.modelog`).
 - **Reminders** are spoken in Indonesian by default (or a short sound), and the tab title and Monitor page
-  show what the last one was about.
+  show what the last one was about. The voice lines are pre-recorded clips in `public/voice/` (ElevenLabs,
+  voice "Zan", free tier: attribution required, non-commercial). Browser speech synthesis is only a fallback,
+  because Chrome on Linux exposes no voices unless launched with `--enable-speech-dispatcher`.
 - **Storage**: `localStorage` only — settings, the zero, and per-day totals plus a per-minute timeline (30 days kept).
 - **Offline**: `public/sw.js` caches the 14 MB WASM + model after the first load.
