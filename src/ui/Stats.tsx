@@ -64,40 +64,62 @@ function Num({ label, value, note, red }: { label: string; value: string; note?:
   );
 }
 
+/**
+ * Today as a measuring tape. The scale fits the monitored span (rounded to quarter hours, at least an hour),
+ * and below it runs one even track: ink = upright, red = slouching or leaning, faint = away from the screen.
+ */
 function Tape({ day }: { day: DayStats }) {
-  let first = day.tl.search(/[^.]/), last = day.tl.length - 1;
-  while (last > 0 && day.tl[last] === '.') last--;
-  first = Math.floor(first / 60) * 60;
-  last = Math.min(1439, Math.ceil((last + 1) / 60) * 60 - 1);
-  const mins = last - first + 1;
-  const W = Math.max(720, mins * 3), H = 96;
-  const x = (m: number) => ((m - first) / mins) * W;
+  const tl = day.tl;
+  let first = tl.search(/[^.]/), last = tl.length - 1;
+  while (last > 0 && tl[last] === '.') last--;
+  first = Math.floor(first / 15) * 15;
+  last = Math.ceil((last + 1) / 15) * 15;
+  if (last - first < 30) last = Math.min(1440, first + 30);
+  const span = last - first;
+  const W = 1000, H = 104, TRACK_Y = 62, TRACK_H = 22;
+  const x = (m: number) => ((m - first) / span) * W;
+  const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}.${String(m % 60).padStart(2, '0')}`;
+
+  const minorStep = span <= 120 ? 1 : span <= 360 ? 5 : 15;
+  const labelStep = span <= 180 ? 15 : span <= 480 ? 60 : 120;
   const marks: JSX.Element[] = [];
-  for (let m = first; m <= last + 1; m += 5) {
-    const hour = m % 60 === 0, half = m % 30 === 0;
-    marks.push(<line key={m} x1={x(m)} x2={x(m)} y1={0} y2={hour ? 30 : half ? 20 : 11} stroke="#1C1B19" strokeWidth={hour ? 2 : 1} />);
-    if (hour && m <= last) marks.push(<text key={'t' + m} x={x(m) + 4} y={44} fontSize="17" fontWeight="700" fill="#1C1B19" style={{ fontStretch: '75%' }}>{String(m / 60).padStart(2, '0')}</text>);
+  for (let m = first; m <= last; m += minorStep) {
+    const big = m % labelStep === 0, mid = m % 15 === 0 || m % 5 === 0 && minorStep === 1;
+    const h = big ? 22 : m % 15 === 0 ? 15 : mid ? 10 : 6;
+    marks.push(<line key={m} x1={x(m)} x2={x(m)} y1={0} y2={h} stroke="#1C1B19" strokeWidth={big ? 2 : 1} />);
+    if (big && m < last) marks.push(<text key={'t' + m} x={x(m) + 4} y={40} fontSize="15" fontWeight="700" fill="#1C1B19" style={{ fontStretch: '75%' }}>{hhmm(m)}</text>);
   }
+
+  // merge equal minutes into runs: no seams between bars
   const runs: JSX.Element[] = [];
-  for (let m = first; m <= last; m++) {
-    const c = day.tl[m];
-    if (c === 's') runs.push(<rect key={m} x={x(m)} y={56} width={W / mins + 0.4} height={28} fill="#D7261E" />);
-    else if (c === 'u') runs.push(<rect key={m} x={x(m)} y={74} width={W / mins + 0.4} height={10} fill="#1C1B19" opacity="0.8" />);
-    else if (c === 'a') runs.push(<rect key={m} x={x(m)} y={80} width={W / mins + 0.4} height={4} fill="#1C1B19" opacity="0.35" />);
+  for (let m = first; m < last;) {
+    const c = tl[m] ?? '.';
+    let e = m + 1;
+    while (e < last && tl[e] === c) e++;
+    if (c !== '.') {
+      const fill = c === 's' ? '#D7261E' : '#1C1B19';
+      runs.push(<rect key={m} x={x(m)} y={TRACK_Y} width={x(e) - x(m)} height={TRACK_H} fill={fill} opacity={c === 'a' ? 0.18 : 1} />);
+    }
+    m = e;
   }
+
   return (
-    <figure className="mt-12">
-      <div className="overflow-x-auto">
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Pita hari ini: merah = bungkuk atau miring, hitam = tegak, tipis = tidak di depan layar" className="block bg-tape">
-          {marks}{runs}
-        </svg>
-      </div>
+    <figure className="mt-12 max-w-3xl">
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" className="block bg-tape"
+        aria-label={`Pita hari ini, ${hhmm(first)} sampai ${hhmm(last)}: hitam tegak, merah bungkuk atau miring, samar tidak di depan layar`}>
+        {marks}
+        <line x1={0} x2={W} y1={TRACK_Y + TRACK_H + 0.5} y2={TRACK_Y + TRACK_H + 0.5} stroke="#1C1B19" strokeOpacity="0.25" />
+        {runs}
+      </svg>
       <figcaption className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-ink-2">
-        <span><Swatch c="#D7261E" h={12} />bungkuk atau miring</span>
-        <span><Swatch c="#1C1B19" h={6} />tegak</span>
-        <span><Swatch c="#1C1B1966" h={3} />tidak di depan layar</span>
+        <span><Swatch c="#1C1B19" />tegak</span>
+        <span><Swatch c="#D7261E" />bungkuk atau miring</span>
+        <span><Swatch c="#1C1B19" o={0.18} />tidak di depan layar</span>
       </figcaption>
     </figure>
   );
 }
-const Swatch = ({ c, h }: { c: string; h: number }) => <span className="mr-2 inline-block w-4 align-middle" style={{ height: h, background: c, outline: '1px solid #F2B705' }} />;
+// legend chips are drawn on tape yellow, exactly like the track, so they read the same in dark mode
+const Swatch = ({ c, o = 1 }: { c: string; o?: number }) => (
+  <span className="mr-2 inline-block bg-tape p-[3px] align-[-2px]"><span className="block h-2 w-3" style={{ background: c, opacity: o }} /></span>
+);

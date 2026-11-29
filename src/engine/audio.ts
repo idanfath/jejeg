@@ -1,3 +1,4 @@
+import { VOICE_KINDS, clipCount, pickVariant, type VoiceKind, type VoiceLang } from './voices';
 // Near-silent tone. Chrome exempts audible tabs from timer throttling; gain 0.0001 counts as audible
 // (Fase 0: 0.00005 is the floor) while being inaudible in practice.
 let ctx: AudioContext | null = null;
@@ -75,53 +76,38 @@ export function chime(id: Chime) {
 /** Kept for the speech fallback. */
 export const tok = () => chime('ketuk');
 
-// Pre-recorded Indonesian clips (public/voice). Browser speech synthesis is not reliable: Chrome on Linux has no
-// voices at all unless started with --enable-speech-dispatcher, and many systems have no Indonesian voice.
-export type VoiceClip = 'slouch' | 'lean' | 'blink' | 'twenty' | 'paused';
-const clips = new Map<VoiceClip, Promise<AudioBuffer | null>>();
+// Pre-recorded clips (public/voice/<lang>/<persona>/<kind>-<n>.mp3). Browser speech synthesis is not reliable:
+// Chrome on Linux has no voices unless started with --enable-speech-dispatcher, and many systems lack Indonesian.
+const clips = new Map<string, Promise<AudioBuffer | null>>();
 
-function loadClip(name: VoiceClip) {
-  let p = clips.get(name);
+function loadClip(url: string) {
+  let p = clips.get(url);
   if (!p) {
-    p = fetch(`/voice/${name}.mp3`)
+    p = fetch(url)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
       .then((b) => context().decodeAudioData(b))
-      .catch(() => { clips.delete(name); return null; });
-    clips.set(name, p);
+      .catch(() => { clips.delete(url); return null; });
+    clips.set(url, p);
   }
   return p;
 }
+const clipUrl = (lang: VoiceLang, persona: string, kind: VoiceKind, n: number) => `/voice/${lang}/${persona}/${kind}-${n}.mp3`;
 
-/** Fetch + decode every clip up front, so a reminder in a hidden tab plays without a network round trip. */
-export function preloadVoice() { for (const n of ['slouch', 'lean', 'blink', 'twenty', 'paused'] as const) loadClip(n); }
-
-/** Plays the clip; falls back to browser speech, then to the tok. */
-export async function playVoice(name: VoiceClip, fallbackText: string) {
-  try {
-    const buf = await loadClip(name);
-    if (buf) {
-      const c = context(), src = c.createBufferSource(), g = c.createGain();
-      g.gain.value = 1;
-      src.buffer = buf;
-      src.connect(g).connect(out());
-      src.start();
-      return;
-    }
-  } catch { /* fall through */ }
-  speak(fallbackText);
+let voiceSel: { lang: VoiceLang; persona: string } = { lang: 'id', persona: 'zan' };
+/** Select the persona and fetch + decode its clips up front, so a reminder in a hidden tab plays without a network trip. */
+export function setVoice(lang: VoiceLang, persona: string) {
+  voiceSel = { lang, persona };
+  for (const k of VOICE_KINDS) for (let n = 1; n <= clipCount(lang, persona, k); n++) loadClip(clipUrl(lang, persona, k, n));
 }
+export const preloadVoice = () => setVoice(voiceSel.lang, voiceSel.persona);
 
-/** Browser speech synthesis; plays the tok when the browser has no voices at all. */
-export function speak(text: string) {
-  try {
-    const synth = window.speechSynthesis;
-    if (!synth || synth.getVoices().length === 0) { tok(); return; }
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'id-ID';
-    const v = synth.getVoices().find((x) => x.lang.replace('_', '-').toLowerCase().startsWith('id'));
-    if (v) u.voice = v;
-    u.volume = volume;
-    synth.cancel();
-    synth.speak(u);
-  } catch { tok(); }
+/** Plays a random variant of the reminder in the selected persona's voice; the chime if that line was never recorded. */
+export async function playVoice(kind: VoiceKind, fallback: Chime, sel = voiceSel) {
+  const n = pickVariant(sel.lang, sel.persona, kind);
+  const buf = n ? await loadClip(clipUrl(sel.lang, sel.persona, kind, n)) : null;
+  if (!buf) { chime(fallback); return; }
+  const c = context(), src = c.createBufferSource();
+  src.buffer = buf;
+  src.connect(out());
+  src.start();
 }

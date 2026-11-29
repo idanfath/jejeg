@@ -27,9 +27,11 @@ export interface Settings {
   sound: 'voice' | 'chime' | 'off';
   chime: 'ketuk' | 'lonceng' | 'marimba' | 'kaca';
   volume: number; // 0..1
+  voiceLang: 'id' | 'en';
+  persona: { id: string; en: string };
   twenty: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { sensitivity: 1, slouchDelaySec: 30, lowBlinkPerMin: 8, sound: 'voice', chime: 'lonceng', volume: 0.8, twenty: true };
+export const DEFAULT_SETTINGS: Settings = { sensitivity: 1, slouchDelaySec: 30, lowBlinkPerMin: 8, sound: 'voice', chime: 'lonceng', volume: 0.8, voiceLang: 'id', persona: { id: 'zan', en: 'jacob' }, twenty: true };
 
 export const BLINK_MAX_YAW = 35; // deg; beyond this one eye is foreshortened and blink scores are unreliable

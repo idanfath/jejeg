@@ -170,3 +170,20 @@ describe('reminders', () => {
     expect(r.nextBreakIn()).toBe(1_200_000);
   });
 });
+
+describe('voice variants', () => {
+  it('picks every variant but never the same one twice in a row', async () => {
+    const { pickVariant, clipCount, coverage } = await import('./voices');
+    expect(clipCount('id', 'zan', 'slouch')).toBe(5);
+    expect(coverage('id', 'siti')).toBe(5);
+    const seen = new Set<number>();
+    let prev = 0;
+    for (let i = 0; i < 200; i++) {
+      const v = pickVariant('id', 'zan', 'slouch');
+      expect(v).not.toBe(prev);
+      seen.add(v); prev = v;
+    }
+    expect([...seen].sort()).toEqual([1, 2, 3, 4, 5]);
+    expect(pickVariant('en', 'clara', 'blink')).toBe(0); // not recorded -> chime
+  });
+});

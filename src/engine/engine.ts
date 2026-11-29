@@ -1,5 +1,5 @@
 // The detection engine lives outside React, so navigating between pages never interrupts it.
-import { chime, playVoice, setVolume, startQuietTone } from './audio';
+import { chime, playVoice, setVoice, setVolume, startQuietTone } from './audio';
 import { BlinkCounter, BlinkRate } from './blink';
 import { FallbackMachine, type Transition } from './fallback';
 import { drawFavicon } from './favicon';
@@ -85,6 +85,7 @@ class Engine {
     const baseline = loadBaseline();
     const settings = loadSettings();
     setVolume(settings.volume);
+    setVoice(settings.voiceLang, settings.persona[settings.voiceLang]);
     this.counter.threshold = baseline?.blinkThr ?? 0.5;
     this.snap = {
       camera: 'off', cameraError: null, model: 'idle', monitoring: false, userPaused: false, mode: 'B', state: 'absent', face: false,
@@ -234,9 +235,9 @@ class Engine {
   }
   stopAll() { this.rec.flush(); this.teardown(); this.updateChrome(); }
 
-  setSettings(p: Partial<Settings>) { const s = { ...this.snap.settings, ...p }; saveSettings(s); setVolume(s.volume); this.set({ settings: s }); }
+  setSettings(p: Partial<Settings>) { const s = { ...this.snap.settings, ...p }; saveSettings(s); setVolume(s.volume); setVoice(s.voiceLang, s.persona[s.voiceLang]); this.set({ settings: s }); }
   /** Lets the user hear/see what each reminder looks like (Settings). */
-  testReminder() { this.fire('slouch'); }
+  testReminder(kind: ReminderKind = 'slouch') { this.fire(kind); }
   wipe() { this.stopAll(); wipeAll(); this.rec = new DayRecorder(); this.modeLog = []; this.applyBaseline(null); this.set({ settings: loadSettings(), today: { ...this.rec.day } }); }
 
   // ---- per frame (~10 Hz in B, ~5 Hz in A) ----
@@ -338,10 +339,10 @@ class Engine {
   }
 
   private fire(kind: ReminderKind | 'paused') {
-    const [title, body, line] = MESSAGES[kind];
+    const [title, body] = MESSAGES[kind];
     notify(title, body, 'jejeg-' + kind);
     const snd = this.snap.settings.sound;
-    if (snd === 'voice') playVoice(kind, line); else if (snd === 'chime') chime(this.snap.settings.chime);
+    if (snd === 'voice') playVoice(kind, this.snap.settings.chime); else if (snd === 'chime') chime(this.snap.settings.chime);
     if (kind === 'twenty') this.rec.addBreak();
     this.flashUntil = Date.now() + 15_000;
     this.set({ lastReminder: { kind, title, body, t: Date.now() } });

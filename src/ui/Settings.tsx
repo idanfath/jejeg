@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { CHIMES, chime, unlockAudio } from '../engine/audio';
+import { CHIMES, chime, playVoice, unlockAudio } from '../engine/audio';
+import { PERSONAS, coverage, type VoiceLang } from '../engine/voices';
 import { engine } from '../engine/engine';
 import { navigate } from '../router';
 import type { Settings as S } from '../engine/types';
@@ -41,14 +42,22 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
         <Field label="Suara pengingat" hint="Suara: pengingatnya diucapkan, jadi kamu tahu isinya tanpa melihat layar. Bunyi: nada pendek saja.">
           <div className="flex flex-wrap items-center gap-3">
             <Seg value={s.settings.sound} onChange={(v) => { unlockAudio(); set({ sound: v }); }} options={[['voice', 'Suara'], ['chime', 'Bunyi'], ['off', 'Mati']]} />
-            <button className="btn" disabled={s.settings.sound === 'off'} onClick={() => { unlockAudio(); engine.testReminder(); }}>Tes</button>
           </div>
+          {s.settings.sound === 'voice' && <VoicePicker />}
           {s.settings.sound === 'chime' && (
             <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Jenis bunyi">
               {CHIMES.map((c) => (
                 <button key={c.id} role="radio" aria-checked={s.settings.chime === c.id}
                   onClick={() => { unlockAudio(); set({ chime: c.id }); chime(c.id); }}
                   className={`rounded-full border-2 px-3 py-1 text-[15px] ${s.settings.chime === c.id ? 'border-ink bg-ink text-bg' : 'border-rule hover:border-ink'}`}>{c.name}</button>
+              ))}
+            </div>
+          )}
+          {s.settings.sound !== 'off' && (
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-[15px]">
+              <span className="w-16 text-ink-2">Tes</span>
+              {([['slouch', 'Bungkuk'], ['lean', 'Miring'], ['blink', 'Kedip'], ['twenty', '20-20-20']] as const).map(([k, l]) => (
+                <button key={k} className="rounded-full border-2 border-rule px-3 py-1 hover:border-ink" onClick={() => { unlockAudio(); engine.testReminder(k); }}>{l}</button>
               ))}
             </div>
           )}
@@ -113,6 +122,36 @@ function Toggle({ label, hint, value, onChange }: { label: string; hint?: string
         className={`relative mt-1 h-7 w-12 shrink-0 rounded-full border-2 border-ink ${value ? 'bg-fluid' : 'bg-bg-2'}`}>
         <span className={`absolute top-0.5 h-5 w-5 rounded-full border-2 border-[#1C1B19] bg-[#F6F8E4] transition-[left] ${value ? 'left-[22px]' : 'left-0.5'}`} />
       </button>
+    </div>
+  );
+}
+
+function VoicePicker() {
+  const s = useEngine();
+  const lang = s.settings.voiceLang, current = s.settings.persona[lang];
+  const pick = (l: VoiceLang, id: string) => {
+    unlockAudio();
+    engine.setSettings({ voiceLang: l, persona: { ...s.settings.persona, [l]: id } });
+    playVoice('slouch', s.settings.chime, { lang: l, persona: id });
+  };
+  return (
+    <div className="mt-4">
+      <Seg value={lang} onChange={(l) => pick(l, s.settings.persona[l])} options={[['id', 'Indonesia'], ['en', 'English']]} />
+      <div className="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Persona suara">
+        {PERSONAS[lang].map((p) => {
+          const cov = coverage(lang, p.id);
+          return (
+            <button key={p.id} role="radio" aria-checked={current === p.id} onClick={() => pick(lang, p.id)}
+              className={`border-2 px-3 py-2 text-left ${current === p.id ? 'border-ink bg-ink text-bg' : 'border-rule hover:border-ink'}`}>
+              <span className="block font-semibold">{p.name}</span>
+              <span className={`block text-sm ${current === p.id ? 'opacity-80' : 'text-ink-2'}`}>{p.desc}{cov < 5 ? ` · ${cov}/5 terekam` : ''}</span>
+            </button>
+          );
+        })}
+      </div>
+      {PERSONAS[lang].some((p) => coverage(lang, p.id) < 5) && (
+        <p className="mt-2 text-sm text-ink-2">Pengingat yang belum terekam memakai bunyi pilihanmu.</p>
+      )}
     </div>
   );
 }
