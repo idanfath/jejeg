@@ -120,6 +120,7 @@ function ZeroStep() {
           {s.model === 'ready' && !s.face && phase === 'idle' && <p>Wajah belum terlihat.</p>}
           {phase === 'fail' && <p>Wajahmu kurang sering terlihat selama lima detik itu. Coba lagi dengan wajah menghadap layar.</p>}
           {phase === 'done' && <p>Kalibrasi tersimpan.</p>}
+          {warn.includes('noshoulders') && <p>Bahumu tidak terlihat jelas, jadi Jejeg hanya membaca wajah. Badan yang condong ke samping tidak akan terdeteksi. Mundurkan kamera atau arahkan sedikit ke bawah sampai bahu masuk frame, lalu kalibrasi ulang.</p>}
           {warn.includes('side') && <p>Kamera terlalu di samping, kedip mungkin tidak terbaca. Postur tetap terpantau.</p>}
           {warn.includes('low') && <p>Wajahmu ada di bagian bawah frame. Arahkan kamera sedikit ke atas, supaya saat menunduk kepalamu tidak langsung keluar frame.</p>}
           {warn.includes('moving') && <p>Kamu bergerak cukup banyak saat kalibrasi. Hasilnya tetap dipakai, tapi lebih akurat kalau diulang sambil diam.</p>}

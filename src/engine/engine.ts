@@ -145,6 +145,7 @@ class Engine {
     w.onmessage = (ev) => {
       const m = ev.data;
       if (m.type === 'frame') { this.lastWorkerFrameAt = Date.now(); this.onFrame(m.t, m.f); }
+      else if (m.type === 'pose') console.info('[jejeg] shoulders', m.ok ? 'on' : 'off: ' + m.message);
       else if (m.type === 'stats') { this.workerFps = m.fps; this.workerReceived = m.received; this.workerStatsAt = Date.now(); this.tick(m.t); }
       else if (m.type === 'ready') this.set({ model: 'ready' });
       else if (m.type === 'error') this.set({ model: 'error', cameraError: m.message });

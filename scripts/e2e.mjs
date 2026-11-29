@@ -37,7 +37,7 @@ await shot('3-notify');
 await click('Lanjut');
 await click('Mulai kalibrasi');
 await page.waitForFunction(() => document.body.innerText.includes('Kalibrasi tersimpan.') || document.body.innerText.includes('kurang sering'), { timeout: 25000 });
-log('calibrated: ' + await text()); await shot('4-zero');
+log('calibrated: ' + await text()); log('sh: ' + JSON.stringify(await page.evaluate(() => window.jejeg?.getSnapshot?.().baseline?.sh))); await shot('4-zero');
 await click('Mulai memantau');
 await new Promise((r) => setTimeout(r, 2500));
 log('monitor: ' + await text()); log('title: ' + await page.title()); await shot('5-monitor-upright');

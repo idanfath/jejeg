@@ -1,4 +1,5 @@
 import type { Baseline, Deviation, Features, PostureState } from './types';
+import { SHOULDER_MIN_VIS, combine } from './shoulders';
 
 const median = (xs: number[]) => { const s = [...xs].sort((p, q) => p - q); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : NaN; };
 const wrapDeg = (d: number) => ((d + 540) % 360) - 180;
@@ -10,9 +11,12 @@ export function makeBaseline(samples: Features[], at = Date.now()): { baseline: 
   const blinkOpen = k('blink'); // median ignores the few frames caught mid-blink
   const baseline: Baseline = {
     cx: k('cx'), cy: k('cy'), iod: k('iod'), noseDrop: k('noseDrop'), roll: k('roll'), yaw: k('yaw'),
-    blinkOpen, blinkThr: Math.min(0.55, Math.max(0.35, blinkOpen + 0.3)), at, v: 2,
+    blinkOpen, blinkThr: Math.min(0.55, Math.max(0.35, blinkOpen + 0.3)), at, v: 3, sh: null,
   };
+  const sh = samples.map((s) => s.sh).filter((m) => m && m.vis >= SHOULDER_MIN_VIS);
+  if (sh.length >= samples.length * 0.5) baseline.sh = { tilt: median(sh.map((m) => m!.tilt)), neck: median(sh.map((m) => m!.neck)), cva: median(sh.map((m) => m!.cva)) };
   const warnings: string[] = [];
+  if (!baseline.sh) warnings.push('noshoulders');
   if (baseline.yaw > 35) warnings.push('side');
   if (blinkOpen > 0.3) warnings.push('eyes');
   if (median(samples.map((x) => x.box[1] + x.box[3])) > 0.85) warnings.push('low');
@@ -33,6 +37,8 @@ export function deviation(f: Features, b: Baseline, sensitivity = 1): Deviation 
   const nd = f.noseDrop - b.noseDrop;        // + = pitched down
   const slump = (0.6 * (dy / 0.3) + 0.25 * (scale / 0.1) + 0.25 * (nd / 0.1)) * sensitivity;
   const lean = -(wrapDeg(f.roll - b.roll) / 12) * sensitivity; // roll + = raw-right eye lower = tilt to mirror-left
+  // Shoulders seen now and at calibration: combine by camera angle (see shoulders.ts). Otherwise face only.
+  if (b.sh && f.sh && f.sh.vis >= SHOULDER_MIN_VIS) { const c = combine({ slump, lean }, f.sh, b.sh, b.yaw, sensitivity); return { slump: c.slump, lean: c.lean }; }
   return { slump, lean };
 }
 

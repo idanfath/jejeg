@@ -4,9 +4,11 @@ import { extractFeatures } from '../engine/features';
 import { deviation, makeBaseline } from '../engine/posture';
 import type { Baseline, Deviation, Features } from '../engine/types';
 import { Level, type LevelTarget } from './Level';
+import { combine } from '../engine/shoulders';
 
 /**
- * /debug: compare the shipped face-only reading with an experimental face + shoulders reading, side by side.
+ * /debug (not linked): face-only reading vs face + shoulders. 'Otomatis' is exactly what the app uses
+ * (shoulders.ts combine()); 'Depan' / 'Samping' are the fixed-angle variants kept for comparison.
  * Runs on its own camera stream on the main thread. Nothing is stored; the debug calibration lives in memory.
  *
  * Face + shoulders, camera in FRONT: lean = the larger of head tilt and shoulder-line tilt,
@@ -44,25 +46,9 @@ function poseMetrics(lm: Pt[], w: number, h: number): PoseM | null {
   return { tilt, neck, cva, vis, side: useL ? 'L' : 'R' };
 }
 
-/** 0 = camera straight in front, 1 = fully at the side. From the face's yaw at calibration (you look at the screen). */
-export const sideWeight = (calYaw: number) => Math.max(0, Math.min(1, (calYaw - 25) / 35));
-
 function poseDev(m: PoseM, b: PoseBase, face: Deviation | null, view: View, sens: number, calYaw = 0): { slump: number; lean: number; parts: Record<string, number> } {
   const faceLean = face?.lean ?? 0, faceSlump = face?.slump ?? 0;
-  if (view === 'auto') {
-    // Every signal is relative to its own calibration; take the strongest one, weighted by how well this
-    // camera angle can see it. From a diagonal, forward-head motion is partly towards the camera, so the
-    // side-view neck angle is foreshortened by ~sin(angle): scale it back up.
-    const ws = sideWeight(calYaw), ang = (Math.max(calYaw, 20) * Math.PI) / 180;
-    const cvaSlump = ws > 0 ? (((b.cva - m.cva) / CVA_FULL) * sens) / Math.max(0.5, Math.sin(ang)) : 0;
-    const neckSlump = ws < 1 ? ((b.neck - m.neck) / b.neck / NECK_FULL) * sens * (1 - ws) : 0;
-    const shoulderLean = -((m.tilt - b.tilt) / SHOULDER_TILT_FULL) * sens * (1 - ws);
-    return {
-      slump: Math.max(faceSlump, cvaSlump, neckSlump),
-      lean: Math.abs(shoulderLean) > Math.abs(faceLean) ? shoulderLean : faceLean,
-      parts: { ws, faceSlump, cvaSlump, neckSlump, shoulderLean, faceLean },
-    };
-  }
+  if (view === 'auto') { const c = combine({ slump: faceSlump, lean: faceLean }, m, b, calYaw, sens); return { slump: c.slump, lean: c.lean, parts: c.parts }; }
   if (view === 'side') {
     const neckSlump = ((b.cva - m.cva) / CVA_FULL) * sens;
     return { slump: neckSlump, lean: faceLean, parts: { neckSlump } };

@@ -125,7 +125,7 @@ describe('posture', () => {
   it('calibration warns when the face sits low in the frame or moves', () => {
     expect(makeBaseline(Array.from({ length: 20 }, () => F({ box: [0.3, 0.55, 0.3, 0.4] })))!.warnings).toContain('low');
     expect(makeBaseline(Array.from({ length: 20 }, (_, i) => F({ cy: 200 + (i % 2) * 40 })))!.warnings).toContain('moving');
-    expect(makeBaseline(Array.from({ length: 20 }, () => F()))!.warnings).toEqual([]);
+    expect(makeBaseline(Array.from({ length: 20 }, () => F({ sh: { tilt: 0, neck: 0.8, cva: 70, vis: 1 } })))!.warnings).toEqual([]);
   });
 });
 
@@ -206,5 +206,31 @@ describe('voice variants', () => {
     }
     expect([...seen].sort()).toEqual([1, 2, 3, 4, 5]);
     expect(pickVariant('en', 'nobody', 'blink')).toBe(0); // not recorded -> chime
+  });
+});
+
+describe('shoulders', () => {
+  const sh = (o: Partial<import('./shoulders').ShoulderM> = {}) => ({ tilt: 0, neck: 0.8, cva: 70, vis: 0.95, ...o });
+  const front = makeBaseline(Array.from({ length: 20 }, () => F({ yaw: 5, sh: sh() })))!;
+  const side = makeBaseline(Array.from({ length: 20 }, () => F({ yaw: 75, sh: sh() })))!;
+  it('calibration records shoulders when visible, warns when not', () => {
+    expect(front.baseline.sh).toEqual({ tilt: 0, neck: 0.8, cva: 70 });
+    expect(front.warnings).not.toContain('noshoulders');
+    const none = makeBaseline(Array.from({ length: 20 }, () => F({ sh: sh({ vis: 0.2 }) })))!;
+    expect(none.baseline.sh).toBeNull();
+    expect(none.warnings).toContain('noshoulders');
+  });
+  it('front camera: shoulder tilt = lean (mirrored), even with the head upright', () => {
+    expect(deviation(F({ yaw: 5, sh: sh({ tilt: 10 }) }), front.baseline).lean).toBeLessThan(-1);
+    expect(deviation(F({ yaw: 5, sh: sh({ tilt: -10 }) }), front.baseline).lean).toBeGreaterThan(1);
+  });
+  it('side camera: neck angle drop = slump; shoulder tilt ignored', () => {
+    expect(deviation(F({ yaw: 75, sh: sh({ cva: 58 }) }), side.baseline).slump).toBeGreaterThan(1);
+    expect(Math.abs(deviation(F({ yaw: 75, sh: sh({ tilt: 10 }) }), side.baseline).lean)).toBeLessThan(0.1);
+  });
+  it('strongest signal wins; shoulders out of view now = face only', () => {
+    const faceOnly = deviation(F({ cy: 200 + 0.4 * 60 }), front.baseline).slump;
+    expect(deviation(F({ cy: 200 + 0.4 * 60, yaw: 5, sh: sh() }), front.baseline).slump).toBeCloseTo(faceOnly, 5);
+    expect(deviation(F({ yaw: 5, sh: sh({ tilt: 10, vis: 0.1 }) }), front.baseline).lean).toBeCloseTo(0, 5);
   });
 });

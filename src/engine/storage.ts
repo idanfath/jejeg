@@ -23,5 +23,5 @@ export const loadSettings = (): Settings => {
   return s;
 };
 export const saveSettings = (s: Settings) => save('settings', s);
-export const loadBaseline = () => { const b = load<Baseline | null>('baseline', null); return b?.v === 2 ? b : null; };
+export const loadBaseline = () => { const b = load<Baseline | null>('baseline', null); return b?.v === 3 ? b : null; };
 export const saveBaseline = (b: Baseline | null) => (b ? save('baseline', b) : remove('baseline'));

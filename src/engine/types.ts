@@ -1,3 +1,5 @@
+import type { ShoulderBase, ShoulderM } from './shoulders';
+
 // Per-frame measurements taken from one FaceLandmarker result. Pixel units unless noted.
 export interface Features {
   cx: number; cy: number;   // midpoint between the eyes (px)
@@ -7,12 +9,15 @@ export interface Features {
   yaw: number;              // |head turn| (deg), only used to decide whether blinks are readable
   blink: number;            // avg(eyeBlinkLeft, eyeBlinkRight), 0..1
   box: [number, number, number, number]; // face bbox, normalised 0..1 (x, y, w, h)
+  sh?: ShoulderM | null;    // latest shoulder reading (pose model, ~2x/s), when fresh
 }
 
 export interface Baseline {
   cx: number; cy: number; iod: number; noseDrop: number; roll: number; yaw: number;
   blinkOpen: number; blinkThr: number; at: number;
-  /** 2 = roll measured from the head pose. Older calibrations used the 2D eye line and must be redone. */
+  /** shoulders at calibration; null when they weren't visible (face-only mode) */
+  sh?: ShoulderBase | null;
+  /** 3 = head-pose roll + shoulders. Older calibrations must be redone. */
   v?: number;
 }
 
