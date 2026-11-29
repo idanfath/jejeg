@@ -13,6 +13,12 @@ const MODELS = [
   ['https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', 'public/models/pose_landmarker_lite.task'],
 ];
 
+if (process.env.VITE_ASSET_BASE) {
+  // Served from a CDN (see src/engine/assets.ts): nothing to stage, keeps deployments ~40 MB smaller.
+  console.log('assets: from', process.env.VITE_ASSET_BASE, '(not copied into public/)');
+  process.exit(0);
+}
+
 fs.mkdirSync(WASM_DST, { recursive: true });
 for (const f of fs.readdirSync(WASM_SRC)) {
   const src = path.join(WASM_SRC, f), dst = path.join(WASM_DST, f);

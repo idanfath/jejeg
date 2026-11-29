@@ -5,6 +5,7 @@ import { deviation, makeBaseline } from '../engine/posture';
 import type { Baseline, Deviation, Features } from '../engine/types';
 import { Level, type LevelTarget } from './Level';
 import { combine } from '../engine/shoulders';
+import { FACE_MODEL, POSE_MODEL, wasmBase } from '../engine/assets';
 
 /**
  * /debug (not linked): face-only reading vs face + shoulders. 'Otomatis' is exactly what the app uses
@@ -95,14 +96,14 @@ export function Debug() {
       stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
       const v = video.current!;
       v.srcObject = stream; await v.play();
-      const fileset = await FilesetResolver.forVisionTasks(new URL('/wasm', location.origin).href);
+      const fileset = await FilesetResolver.forVisionTasks(wasmBase());
       const [face, pose] = await Promise.all([
         FaceLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: '/models/face_landmarker.task', delegate: 'CPU' }, runningMode: 'VIDEO', numFaces: 1,
+          baseOptions: { modelAssetPath: FACE_MODEL, delegate: 'CPU' }, runningMode: 'VIDEO', numFaces: 1,
           outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true,
         }),
         PoseLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: '/models/pose_landmarker_lite.task', delegate: 'CPU' }, runningMode: 'VIDEO', numPoses: 1,
+          baseOptions: { modelAssetPath: POSE_MODEL, delegate: 'CPU' }, runningMode: 'VIDEO', numPoses: 1,
         }),
       ]);
       setStatus('on');

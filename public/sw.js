@@ -1,5 +1,5 @@
 // Offline cache. The 14 MB of WASM + model are cache-first (immutable); the app shell is network-first.
-const CACHE = 'jejeg-v1';
+const CACHE = 'jejeg-v2';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
@@ -9,8 +9,10 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin) return;
-  const immutable = url.pathname.startsWith('/wasm/') || url.pathname.startsWith('/models/') || url.pathname.startsWith('/assets/');
+  // Runtime + models may come from a CDN (VITE_ASSET_BASE); those paths are versioned, so cache them forever too.
+  const cdnAsset = url.origin !== location.origin && /\/tasks-vision-[^/]+\/|\/models\/.+\.task$/.test(url.pathname);
+  if (url.origin !== location.origin && !cdnAsset) return;
+  const immutable = cdnAsset || url.pathname.startsWith('/wasm/') || url.pathname.startsWith('/models/') || url.pathname.startsWith('/assets/');
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     if (immutable) {

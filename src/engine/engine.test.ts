@@ -234,3 +234,12 @@ describe('shoulders', () => {
     expect(deviation(F({ yaw: 5, sh: sh({ tilt: 10, vis: 0.1 }) }), front.baseline).lean).toBeCloseTo(0, 5);
   });
 });
+
+describe('assets', () => {
+  it('pins the CDN folder to the installed tasks-vision version', async () => {
+    const { TASKS_VISION_VERSION } = await import('./assets');
+    // @ts-expect-error node types are not installed; this runs under vitest (node)
+    const pkg = JSON.parse(await import('node:fs').then((fs) => fs.readFileSync('node_modules/@mediapipe/tasks-vision/package.json', 'utf8')));
+    expect(TASKS_VISION_VERSION).toBe(pkg.version);
+  });
+});

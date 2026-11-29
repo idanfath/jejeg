@@ -2,6 +2,7 @@
 // Combined with the face reading by camera angle: see combine().
 import { PoseLandmarker } from '@mediapipe/tasks-vision';
 import { fileset } from './landmarker';
+import { POSE_MODEL } from './assets';
 import type { Deviation } from './types';
 
 export interface ShoulderM {
@@ -21,7 +22,7 @@ const DEG = 180 / Math.PI;
 
 export async function createPose(inModuleWorker: boolean) {
   return PoseLandmarker.createFromOptions(await fileset(inModuleWorker), {
-    baseOptions: { modelAssetPath: '/models/pose_landmarker_lite.task', delegate: 'CPU' },
+    baseOptions: { modelAssetPath: POSE_MODEL, delegate: 'CPU' },
     runningMode: 'VIDEO', numPoses: 1,
   });
 }

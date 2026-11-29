@@ -1,5 +1,6 @@
 // MediaPipe task factories (main thread or module worker). WASM + models are self-hosted under /public.
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
+import { FACE_MODEL, wasmBase } from './assets';
 
 type WasmFileset = Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>;
 
@@ -12,7 +13,7 @@ let factory: unknown = null;
  */
 export async function fileset(inModuleWorker: boolean): Promise<WasmFileset> {
   // Absolute URL: in Vite dev, root-relative dynamic imports of /public files get '?import' and fail.
-  const fs = await FilesetResolver.forVisionTasks(new URL('/wasm', self.location.origin).href, inModuleWorker);
+  const fs = await FilesetResolver.forVisionTasks(wasmBase(), inModuleWorker);
   if (inModuleWorker) {
     const g = self as unknown as { ModuleFactory?: unknown };
     if (!factory) { await import(/* @vite-ignore */ fs.wasmLoaderPath); factory = g.ModuleFactory; }
@@ -23,7 +24,7 @@ export async function fileset(inModuleWorker: boolean): Promise<WasmFileset> {
 
 export async function createLandmarker(inModuleWorker: boolean) {
   return FaceLandmarker.createFromOptions(await fileset(inModuleWorker), {
-    baseOptions: { modelAssetPath: '/models/face_landmarker.task', delegate: 'CPU' },
+    baseOptions: { modelAssetPath: FACE_MODEL, delegate: 'CPU' },
     runningMode: 'VIDEO',
     numFaces: 1,
     outputFaceBlendshapes: true,
