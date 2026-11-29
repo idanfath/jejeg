@@ -184,6 +184,6 @@ describe('voice variants', () => {
       seen.add(v); prev = v;
     }
     expect([...seen].sort()).toEqual([1, 2, 3, 4, 5]);
-    expect(pickVariant('en', 'clara', 'blink')).toBe(0); // not recorded -> chime
+    expect(pickVariant('en', 'nobody', 'blink')).toBe(0); // not recorded -> chime
   });
 });

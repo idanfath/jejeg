@@ -2,13 +2,22 @@
 export const VOICE_CLIPS: Record<string, Record<string, Partial<Record<string, number>>>> = {
   "en": {
     "clara": {
-      "slouch": 5
+      "blink": 5,
+      "lean": 5,
+      "paused": 1,
+      "slouch": 5,
+      "twenty": 5
     },
     "courtney": {
+      "blink": 5,
       "lean": 5,
-      "slouch": 5
+      "paused": 1,
+      "slouch": 5,
+      "twenty": 5
     },
     "jacob": {
+      "blink": 5,
+      "lean": 5,
       "paused": 1,
       "slouch": 5,
       "twenty": 5
@@ -16,7 +25,9 @@ export const VOICE_CLIPS: Record<string, Record<string, Partial<Record<string, n
     "vance": {
       "blink": 5,
       "lean": 5,
-      "slouch": 5
+      "paused": 1,
+      "slouch": 5,
+      "twenty": 5
     }
   },
   "id": {
