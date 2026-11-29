@@ -107,7 +107,7 @@ function ZeroStep() {
         <div className="mt-8 flex flex-wrap gap-3">
           {phase !== 'done' && <button className="btn btn-solid" onClick={run} disabled={phase === 'run' || phase === 'count' || s.model !== 'ready' || !s.face}>{phase === 'fail' ? 'Coba lagi' : 'Mulai kalibrasi'}</button>}
           {phase === 'done' && <>
-            <button className="btn btn-solid" onClick={async () => { await engine.startMonitoring(); navigate('/app'); }}>Mulai memantau</button>
+            <button className="btn btn-go" onClick={async () => { await engine.startMonitoring(); navigate('/app'); }}>Mulai memantau</button>
             <button className="btn" onClick={run}>Ulangi</button>
           </>}
         </div>

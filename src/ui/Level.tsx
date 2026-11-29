@@ -15,11 +15,13 @@ const K = 92;             // px per deviation unit
 const RING_R = ZERO_R + K;
 const MAX = 1.55;         // clamp so the bubble stays inside the vial
 
-export function Level({ target, blinks, size = 420, label }: {
+export function Level({ target, blinks, size = 420, label, active = true }: {
   target: () => LevelTarget;
   blinks?: () => number[];
   size?: number;
   label: string;
+  /** false = paused/idle: the vial goes grey */
+  active?: boolean;
 }) {
   const bubble = useRef<SVGCircleElement>(null);
   const ticks = useRef<SVGGElement>(null);
@@ -57,7 +59,7 @@ export function Level({ target, blinks, size = 420, label }: {
         for (const x of recent) {
           const age = (nowMs - x) / 60_000;          // 0 = just now (right end) .. 1 = a minute ago (left end)
           const px = 380 - age * 360;
-          html += `<line x1="${px.toFixed(1)}" x2="${px.toFixed(1)}" y1="404" y2="${age < 0.02 ? 428 : 422}" stroke="var(--ink)" stroke-width="2.5" opacity="${(1 - age * 0.75).toFixed(2)}"/>`;
+          html += `<line x1="${px.toFixed(1)}" x2="${px.toFixed(1)}" y1="404" y2="420" stroke="var(--ink)" stroke-width="2" opacity="${(1 - age * 0.7).toFixed(2)}"/>`;
         }
         if (g.innerHTML !== html) g.innerHTML = html;
       }
@@ -72,7 +74,7 @@ export function Level({ target, blinks, size = 420, label }: {
     <svg viewBox={`0 0 400 ${blinks ? 440 : 400}`} width={size} height={size * (blinks ? 1.1 : 1)} role="img" aria-label={label}
       style={{ ['--ink-fixed' as string]: '#1C1B19', maxWidth: '100%', height: 'auto' }}>
       <circle cx={C} cy={C} r={FLUID_R + 12} fill="var(--bg-2)" stroke="var(--ink)" strokeWidth="2" />
-      <circle cx={C} cy={C} r={FLUID_R} fill="var(--fluid)" stroke="var(--ink)" strokeWidth="2.5" />
+      <circle cx={C} cy={C} r={FLUID_R} fill={active ? 'var(--fluid)' : 'var(--vial-off)'} stroke="var(--ink)" strokeWidth="2.5" style={{ transition: 'fill 400ms' }} />
       {/* crosshair graduations */}
       {[0, 90, 180, 270].map((a) => (
         <g key={a} transform={`rotate(${a} ${C} ${C})`} stroke="#1C1B19" strokeWidth="2">

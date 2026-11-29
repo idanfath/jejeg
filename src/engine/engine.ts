@@ -1,5 +1,5 @@
 // The detection engine lives outside React, so navigating between pages never interrupts it.
-import { playVoice, startQuietTone, tok } from './audio';
+import { chime, playVoice, setVolume, startQuietTone } from './audio';
 import { BlinkCounter, BlinkRate } from './blink';
 import { FallbackMachine, type Transition } from './fallback';
 import { drawFavicon } from './favicon';
@@ -47,7 +47,7 @@ const MESSAGES: Record<ReminderKind | 'paused', [string, string, string]> = {
 
 class Engine {
   /** Mutable, read by the level's animation frame loop (no React re-render per frame). */
-  live = { dev: null as Deviation | null, face: false, box: null as Features['box'] | null, blinkTimes: [] as number[], yaw: 0 };
+  live = { dev: null as Deviation | null, face: false, box: null as Features['box'] | null, frameAt: 0, blinkTimes: [] as number[], yaw: 0 };
 
   private snap: Snapshot;
   private listeners = new Set<() => void>();
@@ -68,6 +68,10 @@ class Engine {
   private lastTick = 0;
   private workerFps = 0;
   private workerStatsAt = 0;
+  private workerReceived = 0;
+  private workerStartedAt = 0;
+  private lastWorkerFrameAt = 0;
+  restarts = 0;
   private frozen = false;
   private tickBlinks = 0;
   private tickValidMs = 0;
@@ -80,6 +84,7 @@ class Engine {
   constructor() {
     const baseline = loadBaseline();
     const settings = loadSettings();
+    setVolume(settings.volume);
     this.counter.threshold = baseline?.blinkThr ?? 0.5;
     this.snap = {
       camera: 'off', cameraError: null, model: 'idle', monitoring: false, userPaused: false, mode: 'B', state: 'absent', face: false,
@@ -90,7 +95,7 @@ class Engine {
       document.addEventListener('freeze', () => { this.frozen = true; this.tick(Date.now(), true); });
       document.addEventListener('resume', () => { this.frozen = false; });
       window.addEventListener('pagehide', () => this.rec.flush());
-      setInterval(() => this.tick(Date.now()), 1000); // backup heartbeat; the worker's is primary
+      setInterval(() => { this.tick(Date.now()); this.watchdog(); }, 1000); // backup heartbeat; the worker's is primary
       drawFavicon('off');
     }
   }
@@ -103,8 +108,14 @@ class Engine {
   get mediaStream() { return this.stream; }
 
   // ---- camera + pipeline ----
-  async startCamera(): Promise<boolean> {
-    if (this.stream?.active) return true;
+  private cameraStarting: Promise<boolean> | null = null;
+  startCamera(): Promise<boolean> {
+    if (this.stream?.active) return Promise.resolve(true);
+    this.cameraStarting ??= this.openCamera().finally(() => { this.cameraStarting = null; });
+    return this.cameraStarting;
+  }
+
+  private async openCamera(): Promise<boolean> {
     this.set({ camera: 'starting', cameraError: null });
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }, audio: false });
@@ -132,8 +143,8 @@ class Engine {
     const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
     w.onmessage = (ev) => {
       const m = ev.data;
-      if (m.type === 'frame') this.onFrame(m.t, m.f);
-      else if (m.type === 'stats') { this.workerFps = m.fps; this.workerStatsAt = Date.now(); this.tick(m.t); }
+      if (m.type === 'frame') { this.lastWorkerFrameAt = Date.now(); this.onFrame(m.t, m.f); }
+      else if (m.type === 'stats') { this.workerFps = m.fps; this.workerReceived = m.received; this.workerStatsAt = Date.now(); this.tick(m.t); }
       else if (m.type === 'ready') this.set({ model: 'ready' });
       else if (m.type === 'error') this.set({ model: 'error', cameraError: m.message });
     };
@@ -143,6 +154,27 @@ class Engine {
     if (MSTP) { const readable = new MSTP({ track }).readable; w.postMessage({ type: 'start', readable, fps: 10 }, [readable]); }
     else w.postMessage({ type: 'start', track, fps: 10 }, [track as unknown as Transferable]);
     this.worker = w;
+    this.workerStartedAt = this.lastWorkerFrameAt = Date.now();
+  }
+
+  /**
+   * Watchdog: the worker sometimes stops delivering results while the camera keeps running (seen on Linux Chrome).
+   * Whatever the cause, a fresh worker + track clone recovers it. The reason is logged so the cause can be found.
+   */
+  private watchdog() {
+    if (!this.worker || !this.stream?.active || this.snap.model !== 'ready' || this.snap.userPaused) return;
+    if (this.fallback.mode !== 'B' || document.visibilityState === 'hidden') return; // hidden tabs: the fallback handles it
+    const now = Date.now();
+    if (now - this.workerStartedAt < 8000 || now - this.lastWorkerFrameAt < 3000) return;
+    const reason = now - this.workerStatsAt > 3000 ? 'worker thread unresponsive (model call hung)'
+      : this.workerReceived === 0 ? 'camera stream to worker stalled (no frames received)'
+        : 'frames received but none processed';
+    this.restarts++;
+    this.logMode({ from: 'B', to: 'B', reason: `watchdog restart: ${reason}` }, this.workerFps);
+    const old = this.worker;
+    this.worker = null;
+    old.terminate();
+    this.startWorker();
   }
 
   private teardown() {
@@ -202,7 +234,7 @@ class Engine {
   }
   stopAll() { this.rec.flush(); this.teardown(); this.updateChrome(); }
 
-  setSettings(p: Partial<Settings>) { const s = { ...this.snap.settings, ...p }; saveSettings(s); this.set({ settings: s }); }
+  setSettings(p: Partial<Settings>) { const s = { ...this.snap.settings, ...p }; saveSettings(s); setVolume(s.volume); this.set({ settings: s }); }
   /** Lets the user hear/see what each reminder looks like (Settings). */
   testReminder() { this.fire('slouch'); }
   wipe() { this.stopAll(); wipeAll(); this.rec = new DayRecorder(); this.modeLog = []; this.applyBaseline(null); this.set({ settings: loadSettings(), today: { ...this.rec.day } }); }
@@ -213,6 +245,7 @@ class Engine {
     this.lastFrameAt = t;
     this.live.face = !!f;
     this.live.box = f?.box ?? null;
+    this.live.frameAt = Date.now();
     this.live.yaw = f?.yaw ?? 0;
     if (this.calib) { this.calib.total++; if (f) this.calib.samples.push(f); }
 
@@ -274,10 +307,7 @@ class Engine {
   }
 
   private applyMode(tr: Transition, fps: number) {
-    const entry: ModeLogEntry = { t: Date.now(), ...tr, fps: +fps.toFixed(1), visibility: document.visibilityState, ua: navigator.userAgent };
-    this.modeLog = [...this.modeLog.slice(-99), entry];
-    save('modelog', this.modeLog);
-    console.info('[jejeg] mode', tr.from, '->', tr.to, tr.reason);
+    this.logMode(tr, fps);
     if (tr.to === 'B') {
       this.stopTone?.(); this.stopTone = null;
       this.loop?.stop(); this.loop = null;
@@ -300,11 +330,18 @@ class Engine {
     this.set({ mode: tr.to });
   }
 
+  private logMode(tr: Transition, fps: number) {
+    const entry: ModeLogEntry = { t: Date.now(), ...tr, fps: +fps.toFixed(1), visibility: document.visibilityState, ua: navigator.userAgent };
+    this.modeLog = [...this.modeLog.slice(-99), entry];
+    save('modelog', this.modeLog);
+    console.info('[jejeg]', tr.from, '->', tr.to, tr.reason);
+  }
+
   private fire(kind: ReminderKind | 'paused') {
     const [title, body, line] = MESSAGES[kind];
     notify(title, body, 'jejeg-' + kind);
     const snd = this.snap.settings.sound;
-    if (snd === 'voice') playVoice(kind, line); else if (snd === 'tok') tok();
+    if (snd === 'voice') playVoice(kind, line); else if (snd === 'chime') chime(this.snap.settings.chime);
     if (kind === 'twenty') this.rec.addBreak();
     this.flashUntil = Date.now() + 15_000;
     this.set({ lastReminder: { kind, title, body, t: Date.now() } });

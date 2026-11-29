@@ -24,10 +24,12 @@ export interface Settings {
   slouchDelaySec: number;
   lowBlinkPerMin: number;
   /** voice = the reminder is spoken, so you know what it is about without looking. */
-  sound: 'voice' | 'tok' | 'off';
+  sound: 'voice' | 'chime' | 'off';
+  chime: 'ketuk' | 'lonceng' | 'marimba' | 'kaca';
+  volume: number; // 0..1
   twenty: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { sensitivity: 1, slouchDelaySec: 30, lowBlinkPerMin: 8, sound: 'voice', twenty: true };
+export const DEFAULT_SETTINGS: Settings = { sensitivity: 1, slouchDelaySec: 30, lowBlinkPerMin: 8, sound: 'voice', chime: 'lonceng', volume: 0.8, twenty: true };
 
 export const BLINK_MAX_YAW = 35; // deg; beyond this one eye is foreshortened and blink scores are unreliable

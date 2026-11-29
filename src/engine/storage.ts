@@ -17,7 +17,9 @@ export function remove(key: string) { try { localStorage.removeItem(P + key); } 
 
 export const loadSettings = (): Settings => {
   const s = { ...DEFAULT_SETTINGS, ...load<Partial<Settings>>('settings', {}) };
-  if (typeof (s.sound as unknown) === 'boolean') s.sound = (s.sound as unknown) ? 'voice' : 'off'; // settings from before v0.2
+  const old = s.sound as unknown; // settings from earlier versions
+  if (typeof old === 'boolean') s.sound = old ? 'voice' : 'off';
+  if (old === 'tok') { s.sound = 'chime'; s.chime = 'ketuk'; }
   return s;
 };
 export const saveSettings = (s: Settings) => save('settings', s);

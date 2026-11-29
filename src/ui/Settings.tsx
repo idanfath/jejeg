@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { CHIMES, chime, unlockAudio } from '../engine/audio';
 import { engine } from '../engine/engine';
 import { navigate } from '../router';
 import type { Settings as S } from '../engine/types';
@@ -37,11 +38,30 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
           <Seg value={s.settings.lowBlinkPerMin} onChange={(v) => set({ lowBlinkPerMin: v })} options={[[6, '6/m'], [8, '8/m'], [10, '10/m']]} />
         </Field>
         <Toggle label="Pengingat 20-20-20" hint="Setiap 20 menit di depan layar, lihat 6 meter jauhnya selama 20 detik." value={s.settings.twenty} onChange={(v) => set({ twenty: v })} />
-        <Field label="Suara pengingat" hint="Suara: pengingatnya diucapkan, jadi kamu tahu isinya tanpa melihat layar.">
+        <Field label="Suara pengingat" hint="Suara: pengingatnya diucapkan, jadi kamu tahu isinya tanpa melihat layar. Bunyi: nada pendek saja.">
           <div className="flex flex-wrap items-center gap-3">
-            <Seg value={s.settings.sound} onChange={(v) => set({ sound: v })} options={[['voice', 'Suara'], ['tok', 'Bunyi'], ['off', 'Mati']]} />
-            <button className="btn" onClick={() => engine.testReminder()}>Tes</button>
+            <Seg value={s.settings.sound} onChange={(v) => { unlockAudio(); set({ sound: v }); }} options={[['voice', 'Suara'], ['chime', 'Bunyi'], ['off', 'Mati']]} />
+            <button className="btn" disabled={s.settings.sound === 'off'} onClick={() => { unlockAudio(); engine.testReminder(); }}>Tes</button>
           </div>
+          {s.settings.sound === 'chime' && (
+            <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Jenis bunyi">
+              {CHIMES.map((c) => (
+                <button key={c.id} role="radio" aria-checked={s.settings.chime === c.id}
+                  onClick={() => { unlockAudio(); set({ chime: c.id }); chime(c.id); }}
+                  className={`rounded-full border-2 px-3 py-1 text-[15px] ${s.settings.chime === c.id ? 'border-ink bg-ink text-bg' : 'border-rule hover:border-ink'}`}>{c.name}</button>
+              ))}
+            </div>
+          )}
+          {s.settings.sound !== 'off' && (
+            <label className="mt-4 flex items-center gap-3 text-[15px]">
+              <span className="w-16 text-ink-2">Volume</span>
+              <input type="range" min={0} max={100} step={5} value={Math.round(s.settings.volume * 100)} className="w-48 accent-[var(--ink)]"
+                onChange={(e) => set({ volume: +e.target.value / 100 })}
+                onPointerUp={() => { unlockAudio(); chime(s.settings.sound === 'chime' ? s.settings.chime : 'ketuk'); }}
+                onKeyUp={() => chime(s.settings.sound === 'chime' ? s.settings.chime : 'ketuk')} />
+              <span className="narrow w-10 text-right font-bold">{Math.round(s.settings.volume * 100)}%</span>
+            </label>
+          )}
         </Field>
 
         <div className="mt-10 space-y-3 border-t-2 border-ink pt-6">

@@ -12,17 +12,18 @@
   --bubble: #F6F8E4;
   --tape: #F2B705;        /* kuning meteran */
   --red: #D7261E;         /* merah meteran */
+  --vial-off: #BEC2C5;    /* empty vial: paused / not started */
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --bg: #3B4046; --bg-2: #33373C; --ink: #E4E6E7; --ink-2: #A9AEB2; --rule: #E4E6E733;
-    --bubble: #F6F8E4; --red: #FF5A4E; color-scheme: dark;
+    --bubble: #F6F8E4; --red: #FF5A4E; --vial-off: #8A9096; color-scheme: dark;
   }
 }
 :root[data-theme='dark'] {
   --bg: #3B4046; --bg-2: #33373C; --ink: #E4E6E7; --ink-2: #A9AEB2; --rule: #E4E6E733;
-  --bubble: #F6F8E4; --red: #FF5A4E; color-scheme: dark;
+  --bubble: #F6F8E4; --red: #FF5A4E; --vial-off: #8A9096; color-scheme: dark;
 }
 
 @theme inline {
@@ -53,6 +54,8 @@ body { font-family: var(--font-sans); font-variant-numeric: tabular-nums; -webki
 .btn:hover { background: color-mix(in oklab, var(--ink) 8%, transparent); }
 .btn-solid { background: var(--ink); color: var(--bg); }
 .btn-solid:hover { background: color-mix(in oklab, var(--ink) 85%, var(--bg)); }
+.btn-go { background: var(--fluid); color: #1C1B19; border-color: #1C1B19; }
+.btn-go:hover { background: color-mix(in oklab, var(--fluid) 85%, #1C1B19); }
 .btn:disabled { opacity: 0.45; cursor: default; }
 .btn:focus-visible, a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--fluid); outline-offset: 2px; }
 .link { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }

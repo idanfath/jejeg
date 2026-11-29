@@ -15,7 +15,7 @@ export function Preview({ width = 280 }: { width?: number }) {
     const loop = () => {
       const b = engine.live.box, el = box.current;
       if (el) {
-        if (b) {
+        if (b && Date.now() - engine.live.frameAt < 700) {
           el.style.display = 'block';
           el.style.left = `${(1 - b[0] - b[2]) * 100}%`; el.style.top = `${b[1] * 100}%`;
           el.style.width = `${b[2] * 100}%`; el.style.height = `${b[3] * 100}%`;

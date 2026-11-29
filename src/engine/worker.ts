@@ -11,12 +11,12 @@ type In =
 
 const post = (m: unknown) => (self as DedicatedWorkerGlobalScope).postMessage(m);
 let landmarker: FaceLandmarker | null = null;
-let running = false, paused = false, processed = 0, lastTs = -1, lastReport = performance.now();
+let running = false, paused = false, processed = 0, received = 0, lastTs = -1, lastReport = performance.now();
 
 setInterval(() => {
   const now = performance.now();
-  post({ type: 'stats', t: Date.now(), fps: processed / ((now - lastReport) / 1000), paused });
-  lastReport = now; processed = 0;
+  post({ type: 'stats', t: Date.now(), fps: processed / ((now - lastReport) / 1000), received, paused });
+  lastReport = now; processed = 0; received = 0;
 }, 1000);
 
 self.onmessage = async (ev: MessageEvent<In>) => {
@@ -38,6 +38,7 @@ self.onmessage = async (ev: MessageEvent<In>) => {
     while (running) {
       const { value: frame, done } = await reader.read();
       if (done || !frame) break;
+      received++;
       try {
         if (paused) continue;
         const now = performance.now();

@@ -42,9 +42,9 @@ export function Monitor() {
 
           <div className="mt-10 flex flex-wrap gap-3">
             {!s.monitoring ? (
-              <button className="btn btn-solid text-lg" onClick={() => { unlockAudio(); engine.startMonitoring(); }} disabled={s.camera === 'starting'}>Mulai memantau</button>
+              <button className="btn btn-go text-lg" onClick={() => { unlockAudio(); engine.startMonitoring(); }} disabled={s.camera === 'starting'}>Mulai memantau</button>
             ) : (
-              <button className="btn btn-solid" onClick={() => { unlockAudio(); engine.setPaused(!s.userPaused); }}>{s.userPaused ? 'Lanjut' : 'Jeda'}</button>
+              <button className={`btn ${s.userPaused ? 'btn-go' : 'btn-solid'}`} onClick={() => { unlockAudio(); engine.setPaused(!s.userPaused); }}>{s.userPaused ? 'Lanjut' : 'Jeda'}</button>
             )}
             {s.camera === 'on' && <button className="btn" aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? 'Sembunyikan kamera' : 'Lihat kamera'}</button>}
             <button className="btn" onClick={() => navigate('/setup?step=zero')}>Kalibrasi ulang</button>
@@ -64,7 +64,7 @@ export function Monitor() {
           )}
         </section>
         <section className="justify-self-center md:translate-x-4">
-          <Level target={target} blinks={blinks} size={440} label={`Waterpass postur: ${word}`} />
+          <Level target={target} blinks={blinks} size={440} active={live} label={`Waterpass postur: ${word}`} />
           <p className="mt-1 text-center text-sm text-ink-2">kedipan, satu menit terakhir</p>
           {preview && s.camera === 'on' && <div className="mt-6 flex justify-center"><Preview width={260} /></div>}
         </section>
