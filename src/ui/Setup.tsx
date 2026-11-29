@@ -100,8 +100,8 @@ function ZeroStep() {
       <div className="max-w-md">
         <h1 className="word text-7xl text-fluid">Kalibrasi</h1>
         <p className="mt-6 text-lg leading-relaxed">Duduk tegak, lihat layar, dan berkedip seperti biasa. Jejeg merekam posisi ini selama lima detik. <b>Posisi kamu akan digunakan sebagai patokan</b>.</p>
-        <p className="mt-3 text-ink-2">Jangan bergerak selama perekaman.</p>
-        <p className="mt-3 text-ink-2">Jika nanti posisi kamera atau kursi dipindah, jalankan kalibrasi ulang.</p>
+        <p className="mt-3 text-ink-2 text-sm">Jangan bergerak selama perekaman.</p>
+        <p className="mt-3 text-ink-2 text-sm">Jika nanti posisi kamera atau kursi dipindah, jalankan kalibrasi ulang.</p>
         <p className="word mt-6 h-16 text-6xl" aria-live="assertive">{phase === 'count' ? count : phase === 'run' ? 'Tahan' : ''}</p>
         <div className="flex h-8 items-end gap-[3px]" aria-hidden="true">
           {Array.from({ length: ticks }, (_, i) => (

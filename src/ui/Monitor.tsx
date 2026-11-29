@@ -35,7 +35,7 @@ export function Monitor() {
 
           <dl className="mt-10 grid max-w-lg grid-cols-3 gap-6 border-t-2 border-ink pt-4">
             <Metric label="Kedip per menit" value={live && s.blinkRate !== null ? String(Math.round(s.blinkRate)) : '—'}
-              note={live && s.blinkRate === null && live && s.blinkRate !== null && s.blinkRate < s.settings.lowBlinkPerMin ? 'jarang' : undefined} />
+              note={live && s.settings.blinkReminder && s.blinkRate !== null && s.blinkRate < s.settings.lowBlinkPerMin ? 'jarang' : undefined} />
             <Metric label="Tegak hari ini" value={upPct === null ? '—' : `${upPct}%`} />
             <Metric label={s.settings.twenty ? 'Istirahat mata' : '20-20-20'} value={s.settings.twenty ? fmtClock(s.nextBreakMs) : 'mati'} note={s.settings.twenty ? 'lagi' : undefined} />
           </dl>

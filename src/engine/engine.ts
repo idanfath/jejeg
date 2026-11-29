@@ -271,6 +271,10 @@ class Engine {
     if (f && f.yaw > 55) state = this.posture.state; // head turned far away: landmarks unreliable, hold the last state
     else if (f) {
       const dev = deviation(f, b, this.snap.settings.sensitivity);
+      // Face cut off at the left/right edge: landmarks are extrapolated and the scale/pitch readings jump.
+      // Keep the sideways reading but hold the last slump instead of trusting it.
+      const clipped = f.box[0] < 0.01 || f.box[0] + f.box[2] > 0.99;
+      if (clipped && this.posture.smooth) dev.slump = this.posture.smooth.slump;
       state = this.posture.update(t, dev);
       this.lastSeen = { t, f, slump: dev.slump };
     } else {
