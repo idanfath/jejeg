@@ -45,14 +45,12 @@ export function shoulderMetrics(lm: Pt[] | undefined, w: number, h: number): Sho
 /** 0 = camera straight in front, 1 = fully at the side. From the face's yaw at calibration (you look at the screen). */
 export const sideWeight = (calYaw: number) => Math.max(0, Math.min(1, (calYaw - 25) / 35));
 
-export interface Combined extends Deviation { parts: { ws: number; faceSlump: number; cvaSlump: number; neckSlump: number; faceLean: number; shoulderLean: number } }
-
 /**
  * Every signal is relative to its own calibration; the strongest one wins, each weighted by how well this camera
  * angle sees it. Shoulder tilt can't be seen from the side; neck length barely changes from the side; the side-view
  * neck angle is foreshortened by ~sin(angle) from a diagonal, so it is scaled back up.
  */
-export function combine(face: Deviation, m: ShoulderM, b: ShoulderBase, calYaw: number, sens: number): Combined {
+export function combine(face: Deviation, m: ShoulderM, b: ShoulderBase, calYaw: number, sens: number): Deviation {
   const ws = sideWeight(calYaw), ang = (Math.max(calYaw, 20) * Math.PI) / 180;
   const cvaSlump = ws > 0 ? (((b.cva - m.cva) / CVA_FULL) * sens) / Math.max(0.5, Math.sin(ang)) : 0;
   const neckSlump = ws < 1 ? ((b.neck - m.neck) / b.neck / NECK_FULL) * sens * (1 - ws) : 0;
@@ -60,6 +58,5 @@ export function combine(face: Deviation, m: ShoulderM, b: ShoulderBase, calYaw: 
   return {
     slump: Math.max(face.slump, cvaSlump, neckSlump),
     lean: Math.abs(shoulderLean) > Math.abs(face.lean) ? shoulderLean : face.lean,
-    parts: { ws, faceSlump: face.slump, cvaSlump, neckSlump, faceLean: face.lean, shoulderLean },
   };
 }

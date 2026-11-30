@@ -50,7 +50,6 @@ export function Monitor() {
             {s.camera === 'on' && <button className="btn" aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? 'Sembunyikan kamera' : 'Lihat kamera'}</button>}
             <button className="btn" onClick={() => navigate('/setup?step=zero')}>Kalibrasi ulang</button>
           </div>
-          {/* <LastReminder s={s} /> */}
           {s.monitoring && s.settings.notify && <NotifyWarning />}
           {live && s.state === 'slouch' && !s.offFrame && s.outSince && Date.now() - s.outSince > 3 * 60_000 && (
             <p className="mt-4 max-w-md text-[15px]">Bungkuk terus lebih dari 3 menit. Kalau kamera atau kursimu bergeser, <button className="link" onClick={() => navigate('/setup?step=zero')}>kalibrasi ulang</button>.</p>
@@ -66,7 +65,6 @@ export function Monitor() {
         </section>
         <section className="justify-self-center md:translate-x-4">
           <Level target={target} blinks={blinks} size={440} active={live} label={`Waterpass postur: ${word}`} />
-          {/* <p className="mt-1 text-center text-sm text-ink-2">kedipan, satu menit terakhir</p> */}
           {preview && s.camera === 'on' && <div className="mt-6 flex justify-center"><Preview width={260} /></div>}
         </section>
       </div>
@@ -95,22 +93,6 @@ function Metric({ label, value, note }: { label: string; value: string; note?: s
       <dt className="text-sm text-ink-2">{label}</dt>
       <dd className="mt-1 flex items-baseline gap-2"><span className="narrow text-4xl font-bold">{value}</span>{note && <span className="text-sm text-ink-2">{note}</span>}</dd>
     </div>
-  );
-}
-
-const KIND_WORD = { slouch: 'bungkuk', lean: 'miring', blink: 'kedip', twenty: '20-20-20', paused: 'berhenti' } as const;
-
-/** What the last sound/notification was about, so a beep is never a mystery. */
-function LastReminder({ s }: { s: ReturnType<typeof engine.getSnapshot> }) {
-  const r = s.lastReminder;
-  if (!r) return null;
-  const hhmm = new Date(r.t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-  const fresh = Date.now() - r.t < 60_000;
-  return (
-    <p className={`mt-8 max-w-md border-l-4 pl-3 text-[15px] ${fresh ? 'border-tape' : 'border-rule'}`} aria-live="polite">
-      <span className="text-ink-2">Pengingat terakhir, {hhmm} ({KIND_WORD[r.kind]}):</span><br />
-      <span className="font-semibold">{r.title}.</span> {r.body}
-    </p>
   );
 }
 

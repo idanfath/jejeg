@@ -1,6 +1,6 @@
 // Build-time asset staging (runs before vite build, locally and on Vercel):
 // - copies MediaPipe WASM from node_modules into public/wasm
-// - downloads the face (and debug-only pose) models into public/models (pinned URLs)
+// - downloads the face and pose models into public/models (pinned URLs)
 // Assets are still SELF-HOSTED at runtime (served from our own origin); they're just not committed to git.
 import fs from 'fs';
 import path from 'path';
@@ -9,7 +9,7 @@ const WASM_SRC = 'node_modules/@mediapipe/tasks-vision/wasm';
 const WASM_DST = 'public/wasm';
 const MODELS = [
   ['https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', 'public/models/face_landmarker.task'],
-  // only used by the /debug page (face vs face + shoulders comparison)
+  // shoulders: the worker runs it next to the face model (src/engine/shoulders.ts)
   ['https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', 'public/models/pose_landmarker_lite.task'],
 ];
 

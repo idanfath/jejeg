@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { navigate, useRoute } from './router';
 import { Header } from './ui/Header';
 import { Monitor } from './ui/Monitor';
@@ -10,7 +10,6 @@ import { supportCheck, useEngine } from './ui/useEngine';
 import { applyTheme } from './theme';
 
 const support = supportCheck();
-const Debug = lazy(() => import('./ui/Debug').then((m) => ({ default: m.Debug })));
 
 export function App() {
   const route = useRoute();
@@ -22,7 +21,6 @@ export function App() {
   useEffect(() => { if (route === '/' && s.baseline && support.ok) navigate('/app', true); }, [route, s.baseline]);
 
   if (!support.ok) return <Unsupported reason={support.reason} />;
-  if (route === '/debug') return <Suspense fallback={null}><Debug /></Suspense>;
   const page = route === '/setup' ? <Setup /> : route === '/app' ? <Monitor /> : route === '/stats' ? <Stats /> : <Welcome />;
   return (
     <>

@@ -67,7 +67,6 @@ function newBus() {
   bus.connect(out());
   return bus;
 }
-export function stopSounds() { playToken++; if (bus) { const b = bus; bus = null; b.gain.setTargetAtTime(0, context().currentTime, 0.015); setTimeout(() => { try { b.disconnect(); } catch { /* gone */ } }, 200); } }
 
 /** Short, quiet, acoustic-sounding cues built from a few sine partials (no samples, no beeps). */
 export function chime(id: Chime) {
@@ -91,9 +90,6 @@ export function chime(id: Chime) {
     }
   } catch { /* ignore */ }
 }
-
-/** Kept for the speech fallback. */
-export const tok = () => chime('ketuk');
 
 // Pre-recorded clips (public/voice/<lang>/<persona>/<kind>-<n>.mp3). Browser speech synthesis is not reliable:
 // Chrome on Linux has no voices unless started with --enable-speech-dispatcher, and many systems lack Indonesian.

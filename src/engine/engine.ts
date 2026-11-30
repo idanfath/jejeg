@@ -49,7 +49,7 @@ const MESSAGES: Record<ReminderKind | 'paused', [string, string, string]> = {
 
 class Engine {
   /** Mutable, read by the level's animation frame loop (no React re-render per frame). */
-  live = { dev: null as Deviation | null, face: false, box: null as Features['box'] | null, frameAt: 0, blinkTimes: [] as number[], yaw: 0 };
+  live = { dev: null as Deviation | null, face: false, box: null as Features['box'] | null, frameAt: 0, blinkTimes: [] as number[] };
 
   private snap: Snapshot;
   private listeners = new Set<() => void>();
@@ -271,7 +271,6 @@ class Engine {
     this.live.face = !!f;
     this.live.box = f?.box ?? null;
     this.live.frameAt = Date.now();
-    this.live.yaw = f?.yaw ?? 0;
     if (this.calib) { this.calib.total++; if (f) this.calib.samples.push(f); }
 
     const b = this.snap.baseline;

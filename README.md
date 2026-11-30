@@ -101,8 +101,6 @@ The CDN needs CORS for the app's origin and `application/wasm` / `text/javascrip
 served from the site itself. Production uses `https://cdn.zidanbox.com/jejeg` (R2); upload with `scripts/upload-cdn.sh` after
 upgrading `@mediapipe/tasks-vision` or a model.
 
-`/debug` (not linked anywhere) shows the face-only reading next to face + shoulders, with the raw numbers, for tuning.
-
 ## Project layout
 
 ```
@@ -115,7 +113,7 @@ src/
     reminders.ts   when to remind: slouch/tilt delay, low blink rate, 20-20-20
     fallback.ts    background-tab state machine
     audio.ts       chimes (synthesised), voice clips, one sound at a time
-  ui/            React screens: Welcome, Setup, Monitor, Stats, Settings, Level (the spirit level), Debug
+  ui/            React screens: Welcome, Setup, Monitor, Stats, Settings, Level (the spirit level)
 public/voice/    voice clips: <lang>/<persona>/<kind>-<n>.mp3
 scripts/         asset fetch, voice manifest, icons, e2e
 ```

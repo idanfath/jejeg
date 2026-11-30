@@ -38,7 +38,7 @@ export function deviation(f: Features, b: Baseline, sensitivity = 1): Deviation 
   const slump = (0.6 * (dy / 0.3) + 0.25 * (scale / 0.1) + 0.25 * (nd / 0.1)) * sensitivity;
   const lean = -(wrapDeg(f.roll - b.roll) / 12) * sensitivity; // roll + = raw-right eye lower = tilt to mirror-left
   // Shoulders seen now and at calibration: combine by camera angle (see shoulders.ts). Otherwise face only.
-  if (b.sh && f.sh && f.sh.vis >= SHOULDER_MIN_VIS) { const c = combine({ slump, lean }, f.sh, b.sh, b.yaw, sensitivity); return { slump: c.slump, lean: c.lean }; }
+  if (b.sh && f.sh && f.sh.vis >= SHOULDER_MIN_VIS) return combine({ slump, lean }, f.sh, b.sh, b.yaw, sensitivity);
   return { slump, lean };
 }
 
