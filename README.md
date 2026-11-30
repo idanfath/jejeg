@@ -38,9 +38,28 @@ it drifts sideways. Stay past the line long enough, and a voice tells you what i
   </tr>
   <tr>
     <td><b>Ringkasan.</b> Today as a measuring tape, one mark per minute, plus the last seven days. <i>(Shown with sample history.)</i></td>
-    <td><b>Setelan.</b> Sensitivity, delay, blink and 20-20-20 reminders, voice persona, volume, notifications, and on phones the movement pause.</td>
+    <td><b>Setelan.</b> Sensitivity, delay, blink and 20-20-20 reminders, voice persona, volume, notifications.</td>
   </tr>
 </table>
+
+### On a phone
+
+<table>
+  <tr>
+    <td width="25%"><img src="docs/screenshots/phone-monitor.png" alt="Monitor on a phone: Tegak, with a note to keep the page open"></td>
+    <td width="25%"><img src="docs/screenshots/phone-motion-intro.png" alt="The phone was moved: Goyang, with the one-time explanation and a grey level"></td>
+    <td width="25%"><img src="docs/screenshots/phone-motion-shifted.png" alt="The phone is still but tilted: Bergeser, with the bubble outside the ring"></td>
+    <td width="25%"><img src="docs/screenshots/phone-settings.png" alt="Settings: pause when the phone moves, and its sensitivity"></td>
+  </tr>
+  <tr>
+    <td><b>Pantau.</b> On a stand. The screen stays awake while monitoring.</td>
+    <td><b>Goyang.</b> Moved: monitoring pauses. The first time, it explains why and offers to switch it off.</td>
+    <td><b>Bergeser.</b> Still, but not where it was calibrated. The level is the phone's own tilt; bring the bubble home and it resumes.</td>
+    <td><b>Setelan.</b> The movement pause and how sensitive it is.</td>
+  </tr>
+</table>
+
+<sub>Phone screenshots: Chrome emulating a phone, with posture and motion injected (<code>scripts/screenshots-phone.mjs</code>).</sub>
 
 ## What it does
 
@@ -139,7 +158,7 @@ src/
     pages/           Welcome, Setup, Monitor, Stats, Settings
     components/      Level (the spirit level), MotionDialog, Preview, ModelLoading, Header
 public/voice/      voice clips: <lang>/<persona>/<kind>-<n>.mp3
-scripts/           asset fetch, voice manifest, icons, e2e
+scripts/           asset fetch, voice manifest, icons, e2e, phone screenshots
 ```
 
 Adding voice clips: drop them in `public/voice/…` and run `node scripts/voice-manifest.mjs`.
