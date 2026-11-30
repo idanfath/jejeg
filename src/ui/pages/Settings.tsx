@@ -24,7 +24,7 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Setelan">
       <button className="absolute inset-0 bg-[#1C1B1955]" aria-label="Tutup setelan" onClick={onClose} />
-      <div ref={panel} tabIndex={-1} className="relative h-full w-full max-w-md overflow-y-auto border-l-2 border-ink bg-bg px-6 py-6 outline-none">
+      <div ref={panel} tabIndex={-1} className="relative h-full w-full max-w-md overflow-y-auto border-ink sm:border-l-2 bg-bg px-6 py-6 outline-none">
         <div className="flex items-center justify-between">
           <h2 className="word text-5xl">Setelan</h2>
           <button className="btn" onClick={onClose}>Tutup</button>
