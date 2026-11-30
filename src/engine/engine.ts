@@ -66,7 +66,7 @@ class Engine {
   private reminders = new ReminderScheduler();
   private rec = new DayRecorder();
   readonly detector = new Detector({
-    frame: (t, f) => this.onFrame(t, f),
+    frame: (t, f, dims) => this.onFrame(t, fixBox(f, dims, this.video)),
     heartbeat: (t) => this.tick(t),
     progress: (download) => this.set({ model: 'loading', download }),
     ready: () => this.set({ model: 'ready', download: null }),
@@ -355,3 +355,16 @@ class Engine {
 
 export const engine = new Engine();
 export { WORDS };
+
+/**
+ * iOS Safari, phone held portrait: worker VideoFrames hold the upright 480x640 picture but report 640x480, and
+ * MediaPipe normalises landmarks by the reported size. Pixel features (w/h multiplied back) come out right; the
+ * normalised box doesn't. When the frame's size is the <video>'s size swapped, rescale the box into the real frame.
+ */
+export function fixBox(f: Features | null, dims: [number, number] | undefined, video: HTMLVideoElement | null): Features | null {
+  const vw = video?.videoWidth, vh = video?.videoHeight;
+  if (!f || !dims || !vw || !vh || vw === vh || dims[0] !== vh || dims[1] !== vw) return f;
+  const sx = dims[0] / vw, sy = dims[1] / vh, [x, y, w, h] = f.box;
+  return { ...f, box: [x * sx, y * sy, w * sx, h * sy] };
+}
+

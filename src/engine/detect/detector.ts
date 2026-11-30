@@ -5,7 +5,7 @@ import type { Features } from '../types';
 export interface Download { loaded: number; total: number; bps: number; since: number }
 
 export interface DetectorEvents {
-  frame(t: number, f: Features | null): void;
+  frame(t: number, f: Features | null, dims?: [number, number]): void;
   /** The worker's 1 s stats tick. Worker timers aren't throttled in hidden tabs, so this is the app's heartbeat. */
   heartbeat(t: number): void;
   /** First start only (not watchdog restarts): bytes of WASM + models downloaded so far. */
@@ -79,7 +79,7 @@ export class Detector {
     const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
     w.onmessage = (ev) => {
       const m = ev.data;
-      if (m.type === 'frame') { this.lastFrameAt = Date.now(); this.ev.frame(m.t, m.f); }
+      if (m.type === 'frame') { this.lastFrameAt = Date.now(); this.ev.frame(m.t, m.f, m.dims); }
       else if (m.type === 'stats') { this.workerFps = m.fps; this.received = m.received; this.statsAt = Date.now(); this.ev.heartbeat(m.t); }
       else if (m.type === 'progress' && this.dl) this.onProgress(m.loaded, m.total);
       else if (m.type === 'ready') { this.dl = null; this.ev.ready(); }

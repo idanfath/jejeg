@@ -13,12 +13,17 @@ export function Preview({ width = 280 }: { width?: number }) {
   useEffect(() => {
     let raf = 0;
     const loop = () => {
-      const b = engine.live.box, el = box.current;
-      if (el) {
-        if (b && Date.now() - engine.live.frameAt < 700) {
+      const b = engine.live.box, el = box.current, v = video.current;
+      if (el && v) {
+        const vw = v.videoWidth, vh = v.videoHeight, cw = v.clientWidth, ch = v.clientHeight;
+        if (b && vw && cw && Date.now() - engine.live.frameAt < 700) {
+          // The box is normalised to the camera frame, but object-cover crops that frame to the 4:3 container.
+          // Phones (iOS especially) hand over a portrait stream, so map through the crop instead of using %.
+          const s = Math.max(cw / vw, ch / vh), dw = vw * s, dh = vh * s;
+          const ox = (cw - dw) / 2, oy = (ch - dh) / 2;
           el.style.display = 'block';
-          el.style.left = `${(1 - b[0] - b[2]) * 100}%`; el.style.top = `${b[1] * 100}%`;
-          el.style.width = `${b[2] * 100}%`; el.style.height = `${b[3] * 100}%`;
+          el.style.left = `${ox + (1 - b[0] - b[2]) * dw}px`; el.style.top = `${oy + b[1] * dh}px`;
+          el.style.width = `${b[2] * dw}px`; el.style.height = `${b[3] * dh}px`;
         } else el.style.display = 'none';
       }
       raf = requestAnimationFrame(loop);

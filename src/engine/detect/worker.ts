@@ -68,7 +68,7 @@ self.onmessage = async (ev: MessageEvent<In>) => {
         lastTs = ts;
         const f = a.analyze(frame, ts, frame.displayWidth, frame.displayHeight, now);
         processed++;
-        post({ type: 'frame', t: Date.now(), f });
+        post({ type: 'frame', t: Date.now(), f, dims: [frame.displayWidth, frame.displayHeight] });
       } finally {
         frame.close();
       }
