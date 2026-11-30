@@ -18,15 +18,15 @@ export function Monitor() {
 
   const target = useCallback(() => {
     const d = engine.live.dev, st = engine.getSnapshot();
-    const on = !!d && st.monitoring && !st.userPaused && st.state !== 'absent';
+    const on = !!d && st.monitoring && !st.userPaused && !st.motion && st.state !== 'absent';
     return { x: d?.lean ?? 0, y: d?.slump ?? 0, on, out: on && (st.state === 'slouch' || st.state === 'lean') };
   }, []);
   const blinks = useCallback(() => engine.live.blinkTimes, []);
 
   if (!s.baseline) return null;
-  const live = s.monitoring && !s.userPaused && s.mode !== 'paused';
+  const live = s.monitoring && !s.userPaused && !s.motion && s.mode !== 'paused';
   const out = live && (s.state === 'slouch' || s.state === 'lean');
-  const word = !s.monitoring ? 'Siap' : s.userPaused || s.mode === 'paused' ? 'Jeda' : WORDS[s.state];
+  const word = !s.monitoring ? 'Siap' : s.userPaused || s.motion || s.mode === 'paused' ? 'Jeda' : WORDS[s.state];
   const total = s.today.upSec + s.today.outSec;
   const upPct = total > 60 ? Math.round((s.today.upSec / total) * 100) : null;
 
@@ -85,6 +85,7 @@ export function Monitor() {
 function detail(s: Snapshot, live: boolean) {
   if (!s.monitoring) return s.camera === 'starting' ? 'Menyalakan kamera…' : 'Kalibrasi sudah tersimpan. Tekan mulai.';
   if (s.userPaused) return 'Kamera mati dan tidak ada yang dicatat.';
+  if (s.motion) return 'HP bergerak. Tidak ada yang dicatat sampai HP kembali ke posisinya.';
   if (s.mode === 'paused') return 'Pemantauan berhenti sementara.';
   if (s.model !== 'ready') return 'Memuat model…';
   if (!live) return '';

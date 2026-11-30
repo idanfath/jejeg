@@ -10,6 +10,9 @@ import { PostureTracker, deviation, makeBaseline } from './logic/posture';
 import { ReminderScheduler, type ReminderKind } from './logic/reminders';
 import { DayRecorder, type DayStats } from './logic/stats';
 import { keepAwake, onWakeLock } from './platform/wakelock';
+import { MotionGuard, MOTION_SENS, SETTLE_MS, bubble, type MotionSample } from './logic/motion';
+import { askMotion, listenMotion, motionNeedsAsk, motionSupported, screenOrient, type MotionPermission } from './platform/motion';
+import { isMobile } from './platform/device';
 import { load, loadBaseline, loadSettings, save, saveBaseline, saveSettings, wipeAll } from './platform/storage';
 import { BLINK_MAX_YAW, type Baseline, type Deviation, type Features, type Mode, type PostureState, type Settings } from './types';
 
@@ -36,7 +39,17 @@ export interface Snapshot {
   outSince: number | null;
   /** the screen wake lock is held (false where unsupported or refused) */
   awake: boolean;
+  /** paused because the phone/tablet moved; null when not */
+  motion: MotionPause | null;
+  motionPerm: MotionPermission;
 }
+
+/**
+ * moving: the device is being moved. shifted: it is still again but not where it was calibrated.
+ * ok: back in place, held only until the one-time explanation is acknowledged.
+ * rotated: the screen is in the other orientation than at calibration.
+ */
+export interface MotionPause { phase: 'moving' | 'shifted' | 'ok'; rotated: boolean }
 
 export interface ModeLogEntry { t: number; from: Mode; to: Mode; reason: string; fps: number; visibility: string; ua: string }
 
@@ -97,6 +110,7 @@ class Engine {
     this.snap = {
       camera: 'off', cameraError: null, model: 'idle', download: null, monitoring: false, userPaused: false, mode: 'B', state: 'absent', face: false,
       blinkRate: null, offFrame: false, lastReminder: null, baseline, settings, nextBreakMs: this.reminders.nextBreakIn(), today: { ...this.rec.day }, outSince: null, awake: false,
+      motion: null, motionPerm: !isMobile || !motionSupported() ? 'unsupported' : motionNeedsAsk() ? 'unknown' : 'granted',
     };
     onWakeLock((awake) => { if (awake !== this.snap.awake) this.set({ awake }); });
     if (typeof document !== 'undefined') {
@@ -104,6 +118,8 @@ class Engine {
       document.addEventListener('freeze', () => { this.frozen = true; this.tick(Date.now(), true); });
       document.addEventListener('resume', () => { this.frozen = false; });
       window.addEventListener('pagehide', () => this.rec.flush());
+      matchMedia('(orientation: portrait)').addEventListener('change', () => this.onOrient());
+      if (this.snap.motionPerm === 'granted') this.listenMotion();
       setInterval(() => { this.tick(Date.now()); this.watchdog(); }, 1000); // backup heartbeat; the worker's is primary
       drawFavicon('off');
     }
@@ -164,7 +180,7 @@ class Engine {
     this.set({ camera: 'off', model: 'idle', download: null, mode: 'B', state: 'absent', face: false });
   }
 
-  private teardown() { this.releaseCamera(); this.set({ monitoring: false, userPaused: false }); }
+  private teardown() { this.releaseCamera(); this.set({ monitoring: false, userPaused: false, motion: null }); }
 
   // ---- calibration: "set the zero" ----
   calibrate(ms = 5000, onProgress?: (p: number) => void): Promise<{ baseline: Baseline; warnings: string[] } | { error: 'noface' }> {
@@ -180,7 +196,9 @@ class Engine {
         this.calib = null;
         const made = c.samples.length >= Math.max(10, c.total * 0.6) ? makeBaseline(c.samples) : null;
         if (!made) return resolve({ error: 'noface' });
+        made.baseline = { ...made.baseline, grav: this.motionGuard.grav, orient: screenOrient() };
         this.applyBaseline(made.baseline);
+        this.set({ motion: null });
         resolve(made);
       }, 100);
     });
@@ -199,12 +217,14 @@ class Engine {
   async startMonitoring() {
     if (!this.snap.baseline) return false;
     keepAwake(true); // inside the click, before any await: some browsers want the gesture
+    this.armMotion();
     if (!(await this.startCamera())) { keepAwake(false); return false; }
     this.set({ monitoring: true, userPaused: false });
     return true;
   }
   /** Pausing turns the camera off entirely; resuming opens it again (the model reload is cached, about a second). */
   async setPaused(p: boolean) {
+    if (this.snap.motion) this.set({ motion: null });
     if (p) {
       this.releaseCamera();
       this.posture.update(Date.now(), null);
@@ -219,7 +239,10 @@ class Engine {
   releaseIfIdle() { if (!this.snap.monitoring) { this.rec.flush(); this.releaseCamera(); } }
   stopAll() { this.rec.flush(); this.teardown(); this.updateChrome(); }
 
-  setSettings(p: Partial<Settings>) { const s = { ...this.snap.settings, ...p }; saveSettings(s); setVolume(s.volume); setVoice(s.voiceLang, s.persona[s.voiceLang]); this.set({ settings: s }); }
+  setSettings(p: Partial<Settings>) {
+    const s = { ...this.snap.settings, ...p }; saveSettings(s); setVolume(s.volume); setVoice(s.voiceLang, s.persona[s.voiceLang]); this.set({ settings: s });
+    if (!s.motionPause && this.snap.motion) this.motionResume();
+  }
   /** Settings preview: plays the reminder sound only. No notification, no history, no "last reminder". */
   previewSound(kind: ReminderKind) {
     const s = this.snap.settings;
@@ -232,6 +255,96 @@ class Engine {
     this.set({ settings: loadSettings(), today: { ...this.rec.day }, nextBreakMs: this.reminders.nextBreakIn(), lastReminder: null, outSince: null });
   }
 
+  // ---- device motion (phones/tablets) ----
+  private motionGuard = new MotionGuard();
+  private stopMotion: (() => void) | null = null;
+
+  /** Call inside a click: iOS only shows its motion prompt from a user gesture. */
+  armMotion() {
+    if (this.snap.motionPerm !== 'unknown' || !this.snap.settings.motionPause) return;
+    askMotion().then((p) => { this.set({ motionPerm: p }); if (p === 'granted') this.listenMotion(); });
+  }
+  private listenMotion() { this.stopMotion ??= listenMotion((m) => this.onMotion(m)); }
+
+  private motionHeld = false;
+  /** On the setup page the device is being placed on purpose: don't pause for it. */
+  holdMotion(on: boolean) { this.motionHeld = on; if (on && this.snap.motion) this.motionResume(); }
+  private get motionLive() { const s = this.snap; return s.monitoring && !s.userPaused && s.settings.motionPause && !!s.baseline && !this.calib && !this.motionHeld; }
+
+  /** Gravity and screen orientation both match calibration (whichever of them is known). */
+  private motionFits() {
+    const b = this.snap.baseline!;
+    const tiltOk = !b.grav || !this.motionGuard.grav || this.motionGuard.matches(b.grav);
+    return tiltOk && (!b.orient || b.orient === screenOrient());
+  }
+
+  private onMotion(m: MotionSample) {
+    const g = this.motionGuard;
+    g.sens = this.snap.settings.motionSens;
+    const ev = g.step(m);
+    if (!this.motionLive) return;
+    const s = this.snap, b = s.baseline!;
+    if (ev === 'moved') { this.motionPause({ phase: 'moving', rotated: s.motion?.rotated ?? false }); return; }
+    if (s.motion) {
+      // 'settled' after a shake, or a slow return to the right spot that never registered as a shake
+      if (ev === 'settled' || (s.motion.phase === 'shifted' && g.stillMs >= SETTLE_MS && this.motionFits())) this.motionCheck();
+      return;
+    }
+    // calibrated before the sensor was allowed: adopt the first steady reading as the reference
+    if (!b.grav && g.stillMs >= SETTLE_MS) this.saveMotionRef();
+  }
+
+  private onOrient() {
+    if (!this.motionLive) return;
+    const b = this.snap.baseline!;
+    if (!b.orient) { this.saveMotionRef(); return; }
+    if (b.orient !== screenOrient()) this.motionPause({ phase: this.motionGuard.isMoving ? 'moving' : 'shifted', rotated: true });
+    else if (this.snap.motion && !this.motionGuard.isMoving) this.motionCheck();
+  }
+
+  private motionPause(p: MotionPause) {
+    if (!this.snap.motion) this.posture.update(Date.now(), null);
+    this.set({ motion: p });
+    this.updateChrome();
+  }
+
+  private motionCheck() {
+    const rotated = !!this.snap.baseline?.orient && this.snap.baseline.orient !== screenOrient();
+    if (!this.motionFits()) this.set({ motion: { phase: 'shifted', rotated } });
+    else if (this.snap.settings.motionIntroSeen) this.motionResume();
+    else this.set({ motion: { phase: 'ok', rotated: false } });
+  }
+
+  private saveMotionRef() {
+    const b = this.snap.baseline;
+    if (!b) return;
+    const nb = { ...b, grav: this.motionGuard.grav ?? b.grav, orient: screenOrient() };
+    saveBaseline(nb);
+    this.set({ baseline: nb });
+  }
+
+  /** Resume monitoring. adopt = keep the current calibration but take the device's new position as the reference. */
+  motionResume(adopt = false) {
+    if (adopt) this.saveMotionRef();
+    this.posture.reset();
+    this.set({ motion: null });
+    this.updateChrome();
+  }
+
+  /** The one-time explanation: ok keeps the feature, otherwise it is switched off (and monitoring resumes). */
+  motionIntro(ok: boolean) {
+    this.setSettings(ok ? { motionIntroSeen: true } : { motionIntroSeen: true, motionPause: false });
+    if (ok && this.snap.motion?.phase === 'ok') this.motionResume();
+  }
+
+  /** Spirit-level bubble for the motion dialog: the device's tilt against the calibrated one. */
+  motionBubble() {
+    const ref = this.snap.baseline?.grav, g = this.motionGuard.grav;
+    if (!ref || !g) return { x: 0, y: 0, on: false, out: false };
+    const p = bubble(ref, g, MOTION_SENS[this.snap.settings.motionSens].tol);
+    return { ...p, on: true, out: Math.hypot(p.x, p.y) > 1 };
+  }
+
   // ---- per frame (~10 Hz in B, ~5 Hz in A) ----
   private onFrame(t: number, f: Features | null) {
     const dtMs = this.lastFrameAt ? Math.min(500, Math.max(0, t - this.lastFrameAt)) : 0;
@@ -242,7 +355,7 @@ class Engine {
     if (this.calib) { this.calib.total++; if (f) this.calib.samples.push(f); }
 
     const b = this.snap.baseline;
-    if (!b || this.snap.userPaused) { this.live.dev = null; if (this.snap.face !== !!f) this.set({ face: !!f }); return; }
+    if (!b || this.snap.userPaused || this.snap.motion) { this.live.dev = null; if (this.snap.face !== !!f) this.set({ face: !!f }); return; }
 
     let state: PostureState;
     if (f && f.yaw > 55) state = this.posture.state; // head turned far away: landmarks unreliable, hold the last state
@@ -282,7 +395,7 @@ class Engine {
     const dtSec = this.lastTick ? Math.min(5, (t - this.lastTick) / 1000) : 1;
     this.lastTick = t;
     const s = this.snap;
-    if (!s.monitoring || s.userPaused) { this.updateChrome(); return; }
+    if (!s.monitoring || s.userPaused || s.motion) { this.updateChrome(); return; }
 
     const hidden = document.visibilityState === 'hidden';
     const fps = this.detector.fps();
@@ -349,7 +462,7 @@ class Engine {
     const s = this.snap;
     keepAwake(s.monitoring && !s.userPaused);
     if (!s.monitoring) { document.title = 'Jejeg'; drawFavicon('off'); return; }
-    if (s.userPaused || this.fallback.mode === 'paused') { document.title = 'Jeda · Jejeg'; drawFavicon('paused'); return; }
+    if (s.userPaused || s.motion || this.fallback.mode === 'paused') { document.title = 'Jeda · Jejeg'; drawFavicon('paused'); return; }
     const state = this.posture.state;
     // Right after a reminder the tab title says what it was about, so a sound alone is never a mystery.
     const r = s.lastReminder;

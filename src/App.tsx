@@ -3,6 +3,7 @@ import { navigate, useRoute } from './router';
 import { Header } from './ui/components/Header';
 import { Monitor } from './ui/pages/Monitor';
 import { SettingsDrawer } from './ui/pages/Settings';
+import { MotionDialog } from './ui/components/MotionDialog';
 import { Setup } from './ui/pages/Setup';
 import { Stats } from './ui/pages/Stats';
 import { Welcome } from './ui/pages/Welcome';
@@ -27,6 +28,7 @@ export function App() {
     <>
       {route !== '/' && <Header route={route} onSettings={() => setSettings(true)} />}
       {page}
+      <MotionDialog />
       <SettingsDrawer open={settings} onClose={() => setSettings(false)} />
     </>
   );

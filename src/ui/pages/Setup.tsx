@@ -12,7 +12,7 @@ const STEPS = ['Kamera', 'Notifikasi', 'Kalibrasi'];
 
 export function Setup() {
   const s = useEngine();
-  useEffect(() => () => engine.releaseIfIdle(), []);
+  useEffect(() => { engine.holdMotion(true); return () => { engine.holdMotion(false); engine.releaseIfIdle(); }; }, []);
   const [step, setStep] = useState(() => (new URLSearchParams(location.search).get('step') === 'zero' && s.baseline ? 2 : 0));
   return (
     <main className="max-w-5xl px-4 pb-16 pt-4 sm:px-10">
@@ -91,6 +91,7 @@ function ZeroStep() {
   useEffect(() => { if (s.camera === 'off') engine.startCamera(); }, [s.camera]);
   const run = async () => {
     unlockAudio();
+    engine.armMotion(); // inside the click: iOS asks for the motion sensor here, so its reading is saved with the calibration
     setWarn([]); setP(0); setPhase('count');
     for (let i = 3; i > 0; i--) { setCount(i); await new Promise((r) => setTimeout(r, 1000)); }
     setPhase('run');

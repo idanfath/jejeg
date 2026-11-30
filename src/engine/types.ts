@@ -24,6 +24,9 @@ export interface Baseline {
   blinkOpen: number; blinkThr: number; at: number;
   /** shoulders at calibration; null when they weren't visible (face-only mode) */
   sh?: ShoulderBase | null;
+  /** device gravity and screen orientation at calibration (phones/tablets with a motion sensor) */
+  grav?: [number, number, number] | null;
+  orient?: 'portrait' | 'landscape';
   /** 3 = head-pose roll + shoulders. Older calibrations must be redone. */
   v?: number;
 }
@@ -48,10 +51,15 @@ export interface Settings {
   voiceLang: 'id' | 'en';
   persona: { id: string; en: string };
   twenty: boolean;
+  /** phones/tablets: pause when the device is moved, resume once it is back where it was calibrated */
+  motionPause: boolean;
+  motionSens: 'loose' | 'mid' | 'strict';
+  /** the one-time explanation was shown */
+  motionIntroSeen: boolean;
   /** auto = follow the system light/dark setting */
   theme: 'auto' | 'light' | 'dark';
 }
 
-export const DEFAULT_SETTINGS: Settings = { sensitivity: 1, slouchDelaySec: 30, blinkReminder: true, lowBlinkPerMin: 8, notify: true, sound: 'voice', chime: 'lonceng', volume: 0.8, voiceLang: 'id', persona: { id: 'zan', en: 'jacob' }, twenty: true, theme: 'auto' };
+export const DEFAULT_SETTINGS: Settings = { sensitivity: 1, slouchDelaySec: 30, blinkReminder: true, lowBlinkPerMin: 8, notify: true, sound: 'voice', chime: 'lonceng', volume: 0.8, voiceLang: 'id', persona: { id: 'zan', en: 'jacob' }, twenty: true, motionPause: true, motionSens: 'mid', motionIntroSeen: false, theme: 'auto' };
 
 export const BLINK_MAX_YAW = 35; // deg; beyond this one eye is foreshortened and blink scores are unreliable

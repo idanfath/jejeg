@@ -4,6 +4,7 @@ import { PERSONAS, coverage, type VoiceLang } from '../../engine/platform/voices
 import { engine } from '../../engine/engine';
 import { askNotify, notifyPermission, type NotifyPermission } from '../../engine/platform/notify';
 import { notifyNeedsInstall } from '../../engine/platform/device';
+import type { MotionSens } from '../../engine/logic/motion';
 import { InstallHint } from './Setup';
 import { navigate } from '../../router';
 import type { Settings as S } from '../../engine/types';
@@ -46,6 +47,7 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
           </Sub>
         )}
         <Toggle label="Istirahat mata 20-20-20" hint="Tiap 20 menit di depan layar, lihat benda sejauh 6 meter selama 20 detik." value={s.settings.twenty} onChange={(v) => set({ twenty: v })} />
+        {s.motionPerm !== 'unsupported' && <MotionSettings />}
 
         <Field label="Bunyi pengingat" hint="Dengan suara, isi pengingat langsung terdengar tanpa perlu melihat layar.">
           <Seg value={s.settings.sound} onChange={(v) => { unlockAudio(); set({ sound: v }); }} options={[['voice', 'Suara'], ['chime', 'Nada'], ['off', 'Senyap']]} />
@@ -149,6 +151,28 @@ function NotifyToggle() {
       {on && perm === 'denied' && <p className="mt-2 text-sm text-red">Notifikasi diblokir browser. Izinkan lewat ikon gembok di address bar.</p>}
       {on && perm === 'unsupported' && <p className="mt-2 text-sm text-ink-2">Browser ini tidak mendukung notifikasi.</p>}
       {notifyNeedsInstall && <InstallHint className="mt-3" />}
+    </>
+  );
+}
+
+function MotionSettings() {
+  const s = useEngine();
+  const on = s.settings.motionPause;
+  return (
+    <>
+      <Toggle label="Jeda saat HP bergerak" hint="HP yang diangkat, digeser, atau diputar membuat patokan postur meleset. Jejeg berhenti dulu, lalu lanjut sendiri begitu HP kembali ke posisi kalibrasi."
+        value={on} onChange={(v) => { engine.setSettings({ motionPause: v, motionIntroSeen: true }); if (v) engine.armMotion(); }} />
+      {on && s.motionPerm === 'denied' && <p className="mt-2 text-sm text-red">Izin sensor gerak ditolak, jadi hanya layar yang diputar yang terdeteksi. Muat ulang halaman dan izinkan saat ditanya.</p>}
+      {on && (
+        <Sub label="Kepekaan gerak">
+          <Seg<MotionSens> value={s.settings.motionSens} onChange={(v) => engine.setSettings({ motionSens: v })} options={[['loose', 'Longgar'], ['mid', 'Sedang'], ['strict', 'Ketat']]} />
+          <p className="mt-2 text-sm text-ink-2">
+            {s.settings.motionSens === 'loose' ? 'Hanya guncangan besar. Boleh miring sampai 15° sebelum diminta kalibrasi ulang.'
+              : s.settings.motionSens === 'mid' ? 'Guncangan sedang. Boleh miring sampai 8° sebelum diminta kalibrasi ulang.'
+              : 'Senggolan kecil pun terhitung. Boleh miring sampai 4° sebelum diminta kalibrasi ulang.'}
+          </p>
+        </Sub>
+      )}
     </>
   );
 }
