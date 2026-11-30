@@ -1,10 +1,9 @@
 /// <reference lib="webworker" />
 // Detection worker (mode B): VideoFrames from MediaStreamTrackProcessor, FaceLandmarker at ~10 fps.
 // Worker timers are not throttled in hidden tabs, so the 1 s 'stats' message doubles as the app's heartbeat.
-import type { FaceLandmarker, PoseLandmarker } from '@mediapipe/tasks-vision';
+import { FrameAnalyzer } from './analyze';
 import { createLandmarker } from './landmarker';
-import { extractFeatures } from './features';
-import { POSE_EVERY_MS, createPose, shoulderMetrics, type ShoulderM } from './shoulders';
+import { createPose } from './shoulders';
 
 type In =
   | { type: 'start'; readable?: ReadableStream<VideoFrame>; track?: MediaStreamTrack; fps: number }
@@ -25,11 +24,10 @@ self.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   return new Response(res.body.pipeThrough(count), { status: res.status, statusText: res.statusText, headers: res.headers });
 };
 const dlTimer = setInterval(() => { if (dl.done) clearInterval(dlTimer); else post({ type: 'progress', loaded: dl.loaded, total: dl.total }); }, 400);
-let landmarker: FaceLandmarker | null = null;
+let analyzer: FrameAnalyzer | null = null;
 // Shoulders are optional: if the pose model fails to load, detection carries on face-only.
-let pose: PoseLandmarker | null = null, poseLoading = false, poseTs = -1, poseAt = 0;
-let shoulders: { m: ShoulderM | null; t: number } = { m: null, t: 0 };
-const loadPose = () => { if (pose || poseLoading) return; poseLoading = true; createPose(true).then((p) => { pose = p; post({ type: 'pose', ok: true }); }).catch((e) => post({ type: 'pose', ok: false, message: String(e?.message ?? e) })); };
+let poseLoading = false;
+const loadPose = (a: FrameAnalyzer) => { if (poseLoading) return; poseLoading = true; createPose(true).then((p) => { a.pose = p; post({ type: 'pose', ok: true }); }).catch((e) => post({ type: 'pose', ok: false, message: String(e?.message ?? e) })); };
 let running = false, paused = false, processed = 0, received = 0, lastTs = -1, lastReport = performance.now();
 
 setInterval(() => {
@@ -44,10 +42,10 @@ self.onmessage = async (ev: MessageEvent<In>) => {
   if (msg.type === 'pause') { paused = true; return; }
   if (msg.type === 'resume') { paused = false; return; }
   try {
-    landmarker ??= await createLandmarker(true);
+    const a = analyzer ??= new FrameAnalyzer(await createLandmarker(true));
     dl.done = true;
     post({ type: 'ready' });
-    loadPose();
+    loadPose(a);
     let readable = msg.readable;
     // @ts-ignore MediaStreamTrackProcessor is not in the TS lib
     if (!readable && msg.track) readable = new MediaStreamTrackProcessor({ track: msg.track }).readable;
@@ -68,15 +66,8 @@ self.onmessage = async (ev: MessageEvent<In>) => {
         let ts = frame.timestamp / 1000;
         if (ts <= lastTs) ts = lastTs + 1;
         lastTs = ts;
-        const res = landmarker.detectForVideo(frame, ts);
+        const f = a.analyze(frame, ts, frame.displayWidth, frame.displayHeight, now);
         processed++;
-        const w = frame.displayWidth, h = frame.displayHeight;
-        if (pose && now - poseAt >= POSE_EVERY_MS && ts > poseTs) {
-          poseAt = now; poseTs = ts;
-          try { shoulders = { m: shoulderMetrics(pose.detectForVideo(frame, ts).landmarks?.[0], w, h), t: now }; } catch { /* skip */ }
-        }
-        const f = extractFeatures(res, w, h);
-        if (f) f.sh = now - shoulders.t < 1500 ? shoulders.m : null;
         post({ type: 'frame', t: Date.now(), f });
       } finally {
         frame.close();

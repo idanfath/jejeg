@@ -12,5 +12,5 @@ createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictM
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
-// Debug handle: inspect engine.modeLog / engine.restarts from DevTools.
+// Debug handle: inspect engine.modeLog / engine.detector.restarts from DevTools.
 (window as unknown as { jejeg: typeof engine }).jejeg = engine;

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { askNotify, notifyPermission } from '../engine/notify';
 import { unlockAudio } from '../engine/audio';
-import { engine, WORDS } from '../engine/engine';
+import { engine, WORDS, type Snapshot } from '../engine/engine';
 import { navigate } from '../router';
 import { Level } from './Level';
 import { ModelLoading } from './ModelLoading';
 import { Preview } from './Preview';
-import { fmtClock, useEngine } from './useEngine';
+import { fmtClock } from './format';
+import { useEngine } from './useEngine';
 
 export function Monitor() {
   const s = useEngine();
@@ -72,7 +73,7 @@ export function Monitor() {
   );
 }
 
-function detail(s: ReturnType<typeof engine.getSnapshot>, live: boolean) {
+function detail(s: Snapshot, live: boolean) {
   if (!s.monitoring) return s.camera === 'starting' ? 'Menyalakan kamera…' : 'Kalibrasi sudah tersimpan. Tekan mulai.';
   if (s.userPaused) return 'Kamera mati dan tidak ada yang dicatat.';
   if (s.mode === 'paused') return 'Pemantauan berhenti sementara.';

@@ -1,36 +1,35 @@
 // Mode A: main-thread loop on the <video> element. Only used as a fallback while the tab is audible.
-import type { FaceLandmarker, PoseLandmarker } from '@mediapipe/tasks-vision';
+import { FrameAnalyzer } from './analyze';
 import { createLandmarker } from './landmarker';
-import { extractFeatures } from './features';
-import { POSE_EVERY_MS, createPose, shoulderMetrics, type ShoulderM } from './shoulders';
+import { createPose } from './shoulders';
 import type { Features } from './types';
 
-let lmPromise: Promise<FaceLandmarker> | null = null;
+let analyzer: FrameAnalyzer | null = null, loading = false;
 let lastTs = -1;
-let pose: PoseLandmarker | null = null, poseLoading = false;
+
+/** Loads the face model (required) and the pose model (optional, face-only without it) once, in parallel. */
+function load() {
+  if (analyzer || loading) return;
+  loading = true;
+  const pose = createPose(false).catch(() => null);
+  createLandmarker(false)
+    .then((lm) => { const a = analyzer = new FrameAnalyzer(lm); pose.then((p) => { if (p) a.pose = p; }); })
+    .catch(() => { /* retried on the next start */ })
+    .finally(() => { loading = false; });
+}
 
 export function startMainLoop(video: HTMLVideoElement, onFrame: (t: number, f: Features | null) => void) {
-  lmPromise ??= createLandmarker(false).catch((e) => { lmPromise = null; throw e; });
-  if (!pose && !poseLoading) { poseLoading = true; createPose(false).then((p) => { pose = p; }).catch(() => {}); }
+  load();
   let stopped = false, ticks = 0, windowStart = performance.now(), hz = 5;
-  let sh: { m: ShoulderM | null; t: number } = { m: null, t: 0 };
-  const timer = setInterval(async () => {
-    if (stopped) return;
-    const lm = await lmPromise;
-    if (!lm || stopped || video.readyState < 2 || !video.videoWidth) return;
+  const timer = setInterval(() => {
+    if (stopped || !analyzer || video.readyState < 2 || !video.videoWidth) return;
     let ts = performance.now();
     if (ts <= lastTs) ts = lastTs + 1;
     lastTs = ts;
     ticks++;
     const now = performance.now();
     if (now - windowStart >= 1000) { hz = (ticks * 1000) / (now - windowStart); ticks = 0; windowStart = now; }
-    try {
-      const w = video.videoWidth, h = video.videoHeight;
-      if (pose && now - sh.t >= POSE_EVERY_MS) sh = { m: shoulderMetrics(pose.detectForVideo(video, ts).landmarks?.[0], w, h), t: now };
-      const f = extractFeatures(lm.detectForVideo(video, ts), w, h);
-      if (f) f.sh = now - sh.t < 1500 ? sh.m : null;
-      onFrame(Date.now(), f);
-    } catch { /* skip frame */ }
+    try { onFrame(Date.now(), analyzer.analyze(video, ts, video.videoWidth, video.videoHeight, now)); } catch { /* skip frame */ }
   }, 200);
   return {
     hz: () => (performance.now() - windowStart > 2500 ? 0 : hz),

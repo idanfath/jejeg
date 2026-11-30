@@ -2,6 +2,7 @@
 import { chime, playVoice, setVoice, setVolume, startQuietTone } from './audio';
 import { BlinkCounter, BlinkRate } from './blink';
 import { FallbackMachine, type Transition } from './fallback';
+import { Detector, type Download } from './detector';
 import { drawFavicon } from './favicon';
 import type { startMainLoop } from './mainLoop';
 import { notify } from './notify';
@@ -18,7 +19,7 @@ export interface Snapshot {
   cameraError: string | null;
   model: 'idle' | 'loading' | 'ready' | 'error';
   /** first-visit model download while model === 'loading' (bytes, bytes/s) */
-  download: { loaded: number; total: number; bps: number; since: number } | null;
+  download: Download | null;
   monitoring: boolean;
   userPaused: boolean;
   mode: Mode;
@@ -55,7 +56,6 @@ class Engine {
   private listeners = new Set<() => void>();
   private stream: MediaStream | null = null;
   private video: HTMLVideoElement | null = null;
-  private worker: Worker | null = null;
   private loop: ReturnType<typeof startMainLoop> | null = null;
   private stopTone: (() => void) | null = null;
 
@@ -65,15 +65,17 @@ class Engine {
   private fallback = new FallbackMachine();
   private reminders = new ReminderScheduler();
   private rec = new DayRecorder();
+  readonly detector = new Detector({
+    frame: (t, f) => this.onFrame(t, f),
+    heartbeat: (t) => this.tick(t),
+    progress: (download) => this.set({ model: 'loading', download }),
+    ready: () => this.set({ model: 'ready', download: null }),
+    error: (message) => this.set({ model: 'error', download: null, cameraError: message }),
+    restarted: (reason, fps) => this.logMode({ from: 'B', to: 'B', reason: `watchdog restart: ${reason}` }, fps),
+  });
 
   private lastFrameAt = 0;
   private lastTick = 0;
-  private workerFps = 0;
-  private workerStatsAt = 0;
-  private workerReceived = 0;
-  private workerStartedAt = 0;
-  private lastWorkerFrameAt = 0;
-  restarts = 0;
   private frozen = false;
   private tickBlinks = 0;
   private tickValidMs = 0;
@@ -136,66 +138,21 @@ class Engine {
     v.play().catch(() => {});
     this.video = v;
     this.set({ camera: 'on' });
-    this.startWorker();
+    this.detector.start(this.stream);
     return true;
   }
 
-  /** restart: a watchdog restart keeps model 'ready' (the reload is cached), so the UI doesn't flash "loading". */
-  private startWorker(restart = false) {
-    if (this.worker || !this.stream) return;
-    if (!restart) this.set({ model: 'loading', download: { loaded: 0, total: 0, bps: 0, since: Date.now() } });
-    let lastDl = { t: Date.now(), loaded: 0 };
-    const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-    w.onmessage = (ev) => {
-      const m = ev.data;
-      if (m.type === 'frame') { this.lastWorkerFrameAt = Date.now(); this.onFrame(m.t, m.f); }
-      else if (m.type === 'pose') console.info('[jejeg] shoulders', m.ok ? 'on' : 'off: ' + m.message);
-      else if (m.type === 'stats') { this.workerFps = m.fps; this.workerReceived = m.received; this.workerStatsAt = Date.now(); this.tick(m.t); }
-      else if (m.type === 'progress' && this.snap.download) {
-        const now = Date.now(), d = this.snap.download, dt = (now - lastDl.t) / 1000;
-        const inst = dt > 0 ? (m.loaded - lastDl.loaded) / dt : 0;
-        lastDl = { t: now, loaded: m.loaded };
-        this.set({ download: { ...d, loaded: m.loaded, total: m.total, bps: d.bps ? d.bps * 0.7 + inst * 0.3 : inst } });
-      }
-      else if (m.type === 'ready') this.set({ model: 'ready', download: null });
-      else if (m.type === 'error') this.set({ model: 'error', download: null, cameraError: m.message });
-    };
-    w.onerror = (e) => this.set({ model: 'error', download: null, cameraError: e.message || 'worker error' });
-    const track = this.stream.getVideoTracks()[0].clone();
-    const MSTP = (globalThis as any).MediaStreamTrackProcessor;
-    if (MSTP) { const readable = new MSTP({ track }).readable; w.postMessage({ type: 'start', readable, fps: 10 }, [readable]); }
-    else w.postMessage({ type: 'start', track, fps: 10 }, [track as unknown as Transferable]);
-    this.worker = w;
-    this.workerStartedAt = this.lastWorkerFrameAt = Date.now();
-  }
-
-  /**
-   * Watchdog: the worker sometimes stops delivering results while the camera keeps running (seen on Linux Chrome).
-   * Whatever the cause, a fresh worker + track clone recovers it. The reason is logged so the cause can be found.
-   */
+  /** Only while the visible tab should be getting frames; hidden tabs are the fallback machine's job. */
   private watchdog() {
-    if (!this.worker || !this.stream?.active || this.snap.model !== 'ready' || this.snap.userPaused) return;
-    if (this.fallback.mode !== 'B' || document.visibilityState === 'hidden') return; // hidden tabs: the fallback handles it
-    const now = Date.now();
-    if (now - this.workerStartedAt < 8000 || now - this.lastWorkerFrameAt < 3000) return;
-    const reason = now - this.workerStatsAt > 3000 ? 'worker thread unresponsive (model call hung)'
-      : this.workerReceived === 0 ? 'camera stream to worker stalled (no frames received)'
-        : 'frames received but none processed';
-    this.restarts++;
-    this.logMode({ from: 'B', to: 'B', reason: `watchdog restart: ${reason}` }, this.workerFps);
-    const old = this.worker;
-    this.worker = null;
-    old.terminate();
-    this.startWorker(true);
+    if (this.snap.model !== 'ready' || this.snap.userPaused || this.fallback.mode !== 'B' || document.visibilityState === 'hidden') return;
+    this.detector.watchdog();
   }
 
   /** Stops the camera completely (the webcam light goes off) and the detection worker. */
   private releaseCamera() {
     this.loop?.stop(); this.loop = null;
     this.stopTone?.(); this.stopTone = null;
-    this.worker?.postMessage({ type: 'stop' });
-    const w = this.worker; setTimeout(() => w?.terminate(), 300);
-    this.worker = null;
+    this.detector.stop();
     this.stream?.getTracks().forEach((t) => t.stop()); this.stream = null;
     this.video?.remove(); this.video = null;
     this.fallback = new FallbackMachine();
@@ -323,7 +280,7 @@ class Engine {
     if (!s.monitoring || s.userPaused) { this.updateChrome(); return; }
 
     const hidden = document.visibilityState === 'hidden';
-    const fps = Date.now() - this.workerStatsAt > 3000 ? 0 : this.workerFps;
+    const fps = this.detector.fps();
     const tr = this.fallback.step({ t, hidden, workerFps: fps, mainHz: this.loop?.hz() ?? 0, frozen: this.frozen });
     if (tr) this.applyMode(tr, fps);
 
@@ -345,12 +302,12 @@ class Engine {
     if (tr.to === 'B') {
       this.stopTone?.(); this.stopTone = null;
       this.loop?.stop(); this.loop = null;
-      this.worker?.postMessage({ type: 'resume' });
+      this.detector.resume();
     } else if (tr.to === 'B+audio') {
       this.stopTone ??= startQuietTone();
     } else if (tr.to === 'A+audio') {
       this.stopTone ??= startQuietTone();
-      this.worker?.postMessage({ type: 'pause' });
+      this.detector.pause();
       // Loaded on demand: keeps the main-thread copy of MediaPipe out of the initial bundle.
       import('./mainLoop').then(({ startMainLoop }) => {
         if (this.fallback.mode === 'A+audio' && this.video && !this.loop) this.loop = startMainLoop(this.video, (t, f) => this.onFrame(t, f));
@@ -358,7 +315,7 @@ class Engine {
     } else if (tr.to === 'paused') {
       this.loop?.stop(); this.loop = null;
       this.stopTone?.(); this.stopTone = null;
-      this.worker?.postMessage({ type: 'pause' });
+      this.detector.pause();
       this.fire('paused');
     }
     this.set({ mode: tr.to });

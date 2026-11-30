@@ -6,7 +6,8 @@ import { SettingsDrawer } from './ui/Settings';
 import { Setup } from './ui/Setup';
 import { Stats } from './ui/Stats';
 import { Welcome } from './ui/Welcome';
-import { supportCheck, useEngine } from './ui/useEngine';
+import { supportCheck } from './support';
+import { useEngine } from './ui/useEngine';
 import { applyTheme } from './theme';
 
 const support = supportCheck();
