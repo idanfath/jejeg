@@ -1,6 +1,6 @@
 // Client for the detection worker (mode B): runs worker.ts on a clone of the camera track and reports frames,
 // the worker's fps and heartbeat, and first-visit download progress. Restarts the worker if it stalls.
-import type { Features } from './types';
+import type { Features } from '../types';
 
 export interface Download { loaded: number; total: number; bps: number; since: number }
 

@@ -1,15 +1,15 @@
 // The detection engine lives outside React, so navigating between pages never interrupts it.
-import { chime, playVoice, setVoice, setVolume, startQuietTone } from './audio';
-import { BlinkCounter, BlinkRate } from './blink';
-import { FallbackMachine, type Transition } from './fallback';
-import { Detector, type Download } from './detector';
-import { drawFavicon } from './favicon';
-import type { startMainLoop } from './mainLoop';
-import { notify } from './notify';
-import { PostureTracker, deviation, makeBaseline } from './posture';
-import { ReminderScheduler, type ReminderKind } from './reminders';
-import { DayRecorder, type DayStats } from './stats';
-import { load, loadBaseline, loadSettings, save, saveBaseline, saveSettings, wipeAll } from './storage';
+import { chime, playVoice, setVoice, setVolume, startQuietTone } from './platform/audio';
+import { BlinkCounter, BlinkRate } from './logic/blink';
+import { FallbackMachine, type Transition } from './logic/fallback';
+import { Detector, type Download } from './detect/detector';
+import { drawFavicon } from './platform/favicon';
+import type { startMainLoop } from './detect/mainLoop';
+import { notify } from './platform/notify';
+import { PostureTracker, deviation, makeBaseline } from './logic/posture';
+import { ReminderScheduler, type ReminderKind } from './logic/reminders';
+import { DayRecorder, type DayStats } from './logic/stats';
+import { load, loadBaseline, loadSettings, save, saveBaseline, saveSettings, wipeAll } from './platform/storage';
 import { BLINK_MAX_YAW, type Baseline, type Deviation, type Features, type Mode, type PostureState, type Settings } from './types';
 
 export type CameraState = 'off' | 'starting' | 'on' | 'denied' | 'error';
@@ -309,7 +309,7 @@ class Engine {
       this.stopTone ??= startQuietTone();
       this.detector.pause();
       // Loaded on demand: keeps the main-thread copy of MediaPipe out of the initial bundle.
-      import('./mainLoop').then(({ startMainLoop }) => {
+      import('./detect/mainLoop').then(({ startMainLoop }) => {
         if (this.fallback.mode === 'A+audio' && this.video && !this.loop) this.loop = startMainLoop(this.video, (t, f) => this.onFrame(t, f));
       });
     } else if (tr.to === 'paused') {

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { CHIMES, chime, playVoice, unlockAudio } from '../engine/audio';
-import { PERSONAS, coverage, type VoiceLang } from '../engine/voices';
-import { engine } from '../engine/engine';
-import { askNotify, notifyPermission, type NotifyPermission } from '../engine/notify';
-import { navigate } from '../router';
-import type { Settings as S } from '../engine/types';
-import { useEngine } from './useEngine';
+import { CHIMES, chime, playVoice, unlockAudio } from '../../engine/platform/audio';
+import { PERSONAS, coverage, type VoiceLang } from '../../engine/platform/voices';
+import { engine } from '../../engine/engine';
+import { askNotify, notifyPermission, type NotifyPermission } from '../../engine/platform/notify';
+import { navigate } from '../../router';
+import type { Settings as S } from '../../engine/types';
+import { useEngine } from '../useEngine';
 
 export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const s = useEngine();

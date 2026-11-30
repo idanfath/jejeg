@@ -1,5 +1,5 @@
-import type { PostureState } from './types';
-import { keys, load, remove, save } from './storage';
+import type { PostureState } from '../types';
+import { keys, load, remove, save } from '../platform/storage';
 
 /** One day of history. `tl` has one char per minute of the day: '.' off, 'u' upright, 's' slouch/lean, 'a' away. */
 export interface DayStats {

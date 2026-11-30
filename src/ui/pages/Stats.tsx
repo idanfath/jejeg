@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
-import { lastDays, type DayStats } from '../engine/stats';
-import { fmtDur } from './format';
-import { useEngine } from './useEngine';
+import { lastDays, type DayStats } from '../../engine/logic/stats';
+import { fmtDur } from '../format';
+import { useEngine } from '../useEngine';
 
 const DAY_NAMES = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 

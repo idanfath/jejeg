@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { FallbackMachine } from './fallback';
-import { BlinkCounter, BlinkRate } from './blink';
-import { PostureTracker, deviation, makeBaseline } from './posture';
-import { ReminderScheduler } from './reminders';
+import { FallbackMachine } from './logic/fallback';
+import { BlinkCounter, BlinkRate } from './logic/blink';
+import { PostureTracker, deviation, makeBaseline } from './logic/posture';
+import { ReminderScheduler } from './logic/reminders';
 import { DEFAULT_SETTINGS, type Features } from './types';
 
 const F = (o: Partial<Features> = {}): Features => ({ cx: 320, cy: 200, iod: 60, noseDrop: 0.6, roll: 0, yaw: 5, blink: 0.1, box: [0.3, 0.2, 0.3, 0.4], ...o });
@@ -131,7 +131,7 @@ describe('posture', () => {
 
 describe('features', () => {
   it('turning the head does not change the face scale (no yaw leak into slump)', async () => {
-    const { extractFeatures } = await import('./features');
+    const { extractFeatures } = await import('./detect/features');
     // synthetic landmarks: 478 points; eyes 60px apart, nose below. Yaw 40deg shrinks the projected eye distance.
     const mk = (yawDeg: number) => {
       const lm = Array.from({ length: 478 }, () => ({ x: 0.5, y: 0.5 }));
@@ -148,7 +148,7 @@ describe('features', () => {
     expect(turned.iod / straight.iod).toBeCloseTo(1, 2);
   });
   it('roll comes from the head pose, not the 2D eye line (turned + pitched head does not read as lean)', async () => {
-    const { extractFeatures } = await import('./features');
+    const { extractFeatures } = await import('./detect/features');
     const lm = Array.from({ length: 478 }, () => ({ x: 0.5, y: 0.5 }));
     lm[33] = lm[133] = { x: 0.45, y: 0.38 }; lm[362] = lm[263] = { x: 0.55, y: 0.42 }; // eye line tilted ~11deg in 2D
     lm[1] = { x: 0.5, y: 0.48 };
@@ -194,7 +194,7 @@ describe('reminders', () => {
 
 describe('voice variants', () => {
   it('picks every variant but never the same one twice in a row', async () => {
-    const { pickVariant, clipCount, coverage } = await import('./voices');
+    const { pickVariant, clipCount, coverage } = await import('./platform/voices');
     expect(clipCount('id', 'zan', 'slouch')).toBe(5);
     expect(coverage('id', 'siti')).toBe(5);
     const seen = new Set<number>();
@@ -210,7 +210,7 @@ describe('voice variants', () => {
 });
 
 describe('shoulders', () => {
-  const sh = (o: Partial<import('./shoulders').ShoulderM> = {}) => ({ tilt: 0, neck: 0.8, cva: 70, vis: 0.95, ...o });
+  const sh = (o: Partial<import('./types').ShoulderM> = {}) => ({ tilt: 0, neck: 0.8, cva: 70, vis: 0.95, ...o });
   const front = makeBaseline(Array.from({ length: 20 }, () => F({ yaw: 5, sh: sh() })))!;
   const side = makeBaseline(Array.from({ length: 20 }, () => F({ yaw: 75, sh: sh() })))!;
   it('calibration records shoulders when visible, warns when not', () => {
@@ -237,7 +237,7 @@ describe('shoulders', () => {
 
 describe('assets', () => {
   it('pins the CDN folder to the installed tasks-vision version', async () => {
-    const { TASKS_VISION_VERSION } = await import('./assets');
+    const { TASKS_VISION_VERSION } = await import('./detect/assets');
     // @ts-expect-error node types are not installed; this runs under vitest (node)
     const pkg = JSON.parse(await import('node:fs').then((fs) => fs.readFileSync('node_modules/@mediapipe/tasks-vision/package.json', 'utf8')));
     expect(TASKS_VISION_VERSION).toBe(pkg.version);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { navigate } from '../router';
-import { Level, type LevelTarget } from './Level';
+import { navigate } from '../../router';
+import { Level, type LevelTarget } from '../components/Level';
 
 /** Before any camera permission: the level follows the mouse, so the idea is clear in one glance. */
 export function Welcome() {

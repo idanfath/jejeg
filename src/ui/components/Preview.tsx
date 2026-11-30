@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { engine } from '../engine/engine';
+import { engine } from '../../engine/engine';
 
 /** Mirrored camera preview with the detected face box drawn on top. */
 export function Preview({ width = 280 }: { width?: number }) {

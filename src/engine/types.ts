@@ -1,4 +1,11 @@
-import type { ShoulderBase, ShoulderM } from './shoulders';
+/** Shoulders from the pose model (see shoulders.ts). */
+export interface ShoulderM {
+  tilt: number;   // shoulder-line angle (deg); + = raw-right shoulder lower (same convention as face roll)
+  neck: number;   // (shoulder mid y - ear mid y) / shoulder width: shrinks when the head sinks towards the shoulders
+  cva: number;    // neck angle on the side facing the camera (deg); 90 = ear straight above shoulder
+  vis: number;    // min shoulder visibility 0..1
+}
+export interface ShoulderBase { tilt: number; neck: number; cva: number }
 
 // Per-frame measurements taken from one FaceLandmarker result. Pixel units unless noted.
 export interface Features {

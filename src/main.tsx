@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { App } from './App';
 import { engine } from './engine/engine';
-import { loadSettings } from './engine/storage';
+import { loadSettings } from './engine/platform/storage';
 import { applyTheme } from './theme';
 
 applyTheme(loadSettings().theme); // before the first paint, so a forced theme doesn't flash

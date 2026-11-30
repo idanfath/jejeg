@@ -1,4 +1,4 @@
-import type { PostureState, Settings } from './types';
+import type { PostureState, Settings } from '../types';
 
 export type ReminderKind = 'slouch' | 'lean' | 'blink' | 'twenty';
 

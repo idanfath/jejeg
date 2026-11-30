@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ModelLoading } from './ModelLoading';
-import { unlockAudio } from '../engine/audio';
-import { engine } from '../engine/engine';
-import { askNotify, notify, notifyPermission, type NotifyPermission } from '../engine/notify';
-import { navigate } from '../router';
-import { Preview } from './Preview';
-import { useEngine } from './useEngine';
+import { ModelLoading } from '../components/ModelLoading';
+import { unlockAudio } from '../../engine/platform/audio';
+import { engine } from '../../engine/engine';
+import { askNotify, notify, notifyPermission, type NotifyPermission } from '../../engine/platform/notify';
+import { navigate } from '../../router';
+import { Preview } from '../components/Preview';
+import { useEngine } from '../useEngine';
 
 const STEPS = ['Kamera', 'Notifikasi', 'Kalibrasi'];
 

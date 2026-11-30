@@ -1,5 +1,5 @@
 // The tab icon is a tiny level: posture is visible in the tab strip even when the tab is in the background.
-import type { PostureState } from './types';
+import type { PostureState } from '../types';
 
 let link: HTMLLinkElement | null = null;
 let last = '';

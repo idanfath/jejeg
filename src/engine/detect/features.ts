@@ -1,4 +1,4 @@
-import type { Features } from './types';
+import type { Features } from '../types';
 
 type Pt = { x: number; y: number };
 interface Result {

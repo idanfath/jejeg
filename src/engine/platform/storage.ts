@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, type Baseline, type Settings } from './types';
+import { DEFAULT_SETTINGS, type Baseline, type Settings } from '../types';
 
 const P = 'jejeg.';
 export function load<T>(key: string, fallback: T): T {

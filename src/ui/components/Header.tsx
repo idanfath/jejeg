@@ -1,5 +1,5 @@
-import { navigate, type Route } from '../router';
-import { useEngine } from './useEngine';
+import { navigate, type Route } from '../../router';
+import { useEngine } from '../useEngine';
 
 const MODE_LABEL = { B: 'Normal', 'B+audio': 'Mode audio 🔊', 'A+audio': 'Mode audio 🔊', paused: 'Berhenti' } as const;
 

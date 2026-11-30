@@ -9,12 +9,12 @@ const WASM_SRC = 'node_modules/@mediapipe/tasks-vision/wasm';
 const WASM_DST = 'public/wasm';
 const MODELS = [
   ['https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', 'public/models/face_landmarker.task'],
-  // shoulders: the worker runs it next to the face model (src/engine/shoulders.ts)
+  // shoulders: the worker runs it next to the face model (src/engine/detect/shoulders.ts)
   ['https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', 'public/models/pose_landmarker_lite.task'],
 ];
 
 if (process.env.VITE_ASSET_BASE) {
-  // Served from a CDN (see src/engine/assets.ts): nothing to stage, keeps deployments ~40 MB smaller.
+  // Served from a CDN (see src/engine/detect/assets.ts): nothing to stage, keeps deployments ~40 MB smaller.
   console.log('assets: from', process.env.VITE_ASSET_BASE, '(not copied into public/)');
   process.exit(0);
 }

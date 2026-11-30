@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { navigate, useRoute } from './router';
-import { Header } from './ui/Header';
-import { Monitor } from './ui/Monitor';
-import { SettingsDrawer } from './ui/Settings';
-import { Setup } from './ui/Setup';
-import { Stats } from './ui/Stats';
-import { Welcome } from './ui/Welcome';
+import { Header } from './ui/components/Header';
+import { Monitor } from './ui/pages/Monitor';
+import { SettingsDrawer } from './ui/pages/Settings';
+import { Setup } from './ui/pages/Setup';
+import { Stats } from './ui/pages/Stats';
+import { Welcome } from './ui/pages/Welcome';
 import { supportCheck } from './support';
 import { useEngine } from './ui/useEngine';
 import { applyTheme } from './theme';

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { askNotify, notifyPermission } from '../engine/notify';
-import { unlockAudio } from '../engine/audio';
-import { engine, WORDS, type Snapshot } from '../engine/engine';
-import { navigate } from '../router';
-import { Level } from './Level';
-import { ModelLoading } from './ModelLoading';
-import { Preview } from './Preview';
-import { fmtClock } from './format';
-import { useEngine } from './useEngine';
+import { askNotify, notifyPermission } from '../../engine/platform/notify';
+import { unlockAudio } from '../../engine/platform/audio';
+import { engine, WORDS, type Snapshot } from '../../engine/engine';
+import { navigate } from '../../router';
+import { Level } from '../components/Level';
+import { ModelLoading } from '../components/ModelLoading';
+import { Preview } from '../components/Preview';
+import { fmtClock } from '../format';
+import { useEngine } from '../useEngine';
 
 export function Monitor() {
   const s = useEngine();

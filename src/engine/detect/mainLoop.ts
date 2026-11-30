@@ -2,7 +2,7 @@
 import { FrameAnalyzer } from './analyze';
 import { createLandmarker } from './landmarker';
 import { createPose } from './shoulders';
-import type { Features } from './types';
+import type { Features } from '../types';
 
 let analyzer: FrameAnalyzer | null = null, loading = false;
 let lastTs = -1;

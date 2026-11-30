@@ -2,8 +2,8 @@
 // face on every call; shoulders every POSE_EVERY_MS (they move slowly), attached to the face reading while fresh.
 import type { FaceLandmarker, PoseLandmarker } from '@mediapipe/tasks-vision';
 import { extractFeatures } from './features';
-import { POSE_EVERY_MS, shoulderMetrics, type ShoulderM } from './shoulders';
-import type { Features } from './types';
+import { POSE_EVERY_MS, shoulderMetrics } from './shoulders';
+import type { Features, ShoulderM } from '../types';
 
 type Source = Parameters<FaceLandmarker['detectForVideo']>[0];
 const SHOULDERS_FRESH_MS = 1500;

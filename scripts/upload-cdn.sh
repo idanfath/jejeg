@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Upload the MediaPipe runtime + models to R2 for VITE_ASSET_BASE (layout: src/engine/assets.ts).
+# Upload the MediaPipe runtime + models to R2 for VITE_ASSET_BASE (layout: src/engine/detect/assets.ts).
 # Usage: scripts/upload-cdn.sh [bucket/prefix]   (default zidanbox/jejeg). Needs `npx wrangler login` once.
 set -euo pipefail
 cd "$(dirname "$0")/.."

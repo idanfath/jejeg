@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { FIRST_LOAD_BYTES } from '../engine/assets';
-import type { Snapshot } from '../engine/engine';
+import { FIRST_LOAD_BYTES } from '../../engine/detect/assets';
+import type { Snapshot } from '../../engine/engine';
 
 const SHOW_AFTER_MS = 5000;
 const mb = (b: number) => (b / 1e6).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 });

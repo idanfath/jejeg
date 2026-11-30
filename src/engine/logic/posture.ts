@@ -1,7 +1,12 @@
-import type { Baseline, Deviation, Features, PostureState } from './types';
-import { SHOULDER_MIN_VIS, combine } from './shoulders';
+import type { Baseline, Deviation, Features, PostureState, ShoulderBase, ShoulderM } from '../types';
 
 const median = (xs: number[]) => { const s = [...xs].sort((p, q) => p - q); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : NaN; };
+const DEG = 180 / Math.PI;
+
+export const SHOULDER_MIN_VIS = 0.5; // below this the shoulders aren't trusted (face only)
+const SHOULDER_TILT_FULL = 7;   // deg of shoulder-line tilt = 1.0
+const NECK_FULL = 0.15;         // 15% shorter neck = 1.0
+const CVA_FULL = 10;            // 10 deg drop of the neck angle = 1.0
 const wrapDeg = (d: number) => ((d + 540) % 360) - 180;
 
 /** Build the zero point from ~5 s of samples taken while the user sits straight. */
@@ -83,4 +88,25 @@ export class PostureTracker {
   }
 
   reset() { this.state = 'absent'; this.smooth = null; this.offFrame = false; this.lastT = 0; this.lostAt = 0; }
+}
+
+// ---- shoulders: combined with the face reading by camera angle ----
+
+/** 0 = camera straight in front, 1 = fully at the side. From the face's yaw at calibration (you look at the screen). */
+export const sideWeight = (calYaw: number) => Math.max(0, Math.min(1, (calYaw - 25) / 35));
+
+/**
+ * Every signal is relative to its own calibration; the strongest one wins, each weighted by how well this camera
+ * angle sees it. Shoulder tilt can't be seen from the side; neck length barely changes from the side; the side-view
+ * neck angle is foreshortened by ~sin(angle) from a diagonal, so it is scaled back up.
+ */
+export function combine(face: Deviation, m: ShoulderM, b: ShoulderBase, calYaw: number, sens: number): Deviation {
+  const ws = sideWeight(calYaw), ang = (Math.max(calYaw, 20) * Math.PI) / 180;
+  const cvaSlump = ws > 0 ? (((b.cva - m.cva) / CVA_FULL) * sens) / Math.max(0.5, Math.sin(ang)) : 0;
+  const neckSlump = ws < 1 ? ((b.neck - m.neck) / b.neck / NECK_FULL) * sens * (1 - ws) : 0;
+  const shoulderLean = -((m.tilt - b.tilt) / SHOULDER_TILT_FULL) * sens * (1 - ws);
+  return {
+    slump: Math.max(face.slump, cvaSlump, neckSlump),
+    lean: Math.abs(shoulderLean) > Math.abs(face.lean) ? shoulderLean : face.lean,
+  };
 }

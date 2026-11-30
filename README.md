@@ -65,7 +65,7 @@ webcam ──► MediaStreamTrackProcessor ──► module worker
 
 - **Everything is relative to a calibration** ("Kalibrasi"): five seconds of sitting straight. The camera can be in front,
   at an angle, or at the side; Jejeg learns the camera angle from where your face points during calibration
-  (`src/engine/posture.ts`, `src/engine/shoulders.ts`).
+  (`src/engine/logic/posture.ts`, `src/engine/detect/shoulders.ts`).
 - **Face + shoulders, weighted by camera angle.** Each signal is measured against its own calibration and weighted by how
   well the camera can see it: shoulder tilt from the front, the neck angle from the side, corrected for foreshortening
   in between. The strongest signal wins. If the shoulders are out of frame, it falls back to the face alone.
@@ -73,7 +73,7 @@ webcam ──► MediaStreamTrackProcessor ──► module worker
   does not read as leaning.
 - **Bending out of frame counts as slouching**: if the face disappears right after dropping, or from the bottom edge,
   that is a slouch, not "away" (for up to 2 minutes).
-- **Background fallback** (`src/engine/fallback.ts`): worker → worker + inaudible tone (exempts the tab from throttling)
+- **Background fallback** (`src/engine/logic/fallback.ts`): worker → worker + inaudible tone (exempts the tab from throttling)
   → main-thread loop → paused with one notification. A watchdog restarts detection if the model stalls.
 - **Storage** is `localStorage` only: settings, the calibration, and per-day totals with a per-minute timeline (30 days).
 - **Offline**: a service worker caches the WASM runtime and models (about 25 MB, once) after the first visit.
@@ -96,7 +96,7 @@ node scripts/e2e.mjs http://localhost:4173 face.y4m e2e-out
 
 **Serving the runtime and models from a CDN** (optional): set `VITE_ASSET_BASE`, e.g. `https://cdn.zidanbox.com/jejeg`,
 and upload `public/wasm/*` to `<base>/tasks-vision-1.2.3/` and the two models to
-`<base>/models/face_landmarker/float16/1/` and `<base>/models/pose_landmarker_lite/float16/1/` (see `src/engine/assets.ts`).
+`<base>/models/face_landmarker/float16/1/` and `<base>/models/pose_landmarker_lite/float16/1/` (see `src/engine/detect/assets.ts`).
 The CDN needs CORS for the app's origin and `application/wasm` / `text/javascript` content types. Unset, everything is
 served from the site itself. Production uses `https://cdn.zidanbox.com/jejeg` (R2); upload with `scripts/upload-cdn.sh` after
 upgrading `@mediapipe/tasks-vision` or a model.
@@ -105,17 +105,29 @@ upgrading `@mediapipe/tasks-vision` or a model.
 
 ```
 src/
-  engine/        detection, posture, reminders, audio, storage (no React)
-    worker.ts      module worker: frames → face + pose models
-    features.ts    landmarks → per-frame measurements (head pose, blink, face box)
-    shoulders.ts   pose model, shoulder measurements, camera-angle weighting
-    posture.ts     calibration, deviation, smoothing + hysteresis
-    reminders.ts   when to remind: slouch/tilt delay, low blink rate, 20-20-20
-    fallback.ts    background-tab state machine
-    audio.ts       chimes (synthesised), voice clips, one sound at a time
-  ui/            React screens: Welcome, Setup, Monitor, Stats, Settings, Level (the spirit level)
-public/voice/    voice clips: <lang>/<persona>/<kind>-<n>.mp3
-scripts/         asset fetch, voice manifest, icons, e2e
+  engine/          no React; the UI talks to engine.ts
+    engine.ts        orchestrator: camera, calibration, posture → reminders, tab title + favicon
+    types.ts
+    detect/          camera frames → measurements (MediaPipe)
+      detector.ts      worker client: start/stop, fps, download progress, watchdog restart
+      worker.ts        module worker: frames → face + pose models
+      mainLoop.ts      main-thread fallback loop (background tab, audible)
+      analyze.ts       one detection step, shared by worker and main loop
+      features.ts      landmarks → per-frame measurements (head pose, blink, face box)
+      shoulders.ts     pose model, shoulder measurements
+    logic/           pure rules (unit-tested)
+      posture.ts       calibration, deviation, camera-angle weighting, smoothing + hysteresis
+      reminders.ts     when to remind: slouch/tilt delay, low blink rate, 20-20-20
+      fallback.ts      background-tab state machine
+      blink.ts, stats.ts
+    platform/        browser side effects
+      audio.ts         chimes (synthesised), voice clips, one sound at a time
+      voices.ts, notify.ts, favicon.ts, storage.ts
+  ui/
+    pages/           Welcome, Setup, Monitor, Stats, Settings
+    components/      Level (the spirit level), Preview, ModelLoading, Header
+public/voice/      voice clips: <lang>/<persona>/<kind>-<n>.mp3
+scripts/           asset fetch, voice manifest, icons, e2e
 ```
 
 Adding voice clips: drop them in `public/voice/…` and run `node scripts/voice-manifest.mjs`.
