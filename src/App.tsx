@@ -32,16 +32,16 @@ export function App() {
   );
 }
 
-function Unsupported({ reason }: { reason: 'browser' | 'mobile' | 'camera' }) {
+function Unsupported({ reason }: { reason: 'browser' | 'camera' | 'insecure' }) {
   return (
     <main className="max-w-3xl px-4 py-20 sm:px-10">
       <h1 className="word text-[clamp(4rem,12vw,8rem)]">Belum bisa di sini.</h1>
       <p className="mt-8 max-w-lg text-lg leading-relaxed">
-        {reason === 'mobile'
-          ? 'Jejeg dibuat untuk komputer: laptop atau PC dengan webcam. Buka alamat ini di Chrome atau Edge di desktop.'
+        {reason === 'insecure'
+          ? 'Kamera hanya bisa dipakai lewat https atau localhost. Alamat ini pakai http biasa.'
           : reason === 'camera'
-            ? 'Browser ini tidak memberi akses kamera. Buka di Chrome atau Edge versi terbaru.'
-            : 'Jejeg perlu fitur pemrosesan video yang saat ini hanya ada di Chrome dan Edge desktop. Buka alamat ini di salah satunya.'}
+            ? 'Browser ini tidak memberi akses kamera. Buka di Chrome, Edge, atau Safari versi terbaru.'
+            : 'Jejeg perlu fitur pemrosesan video yang belum ada di browser ini. Buka di Chrome, Edge, atau Safari versi terbaru.'}
       </p>
     </main>
   );

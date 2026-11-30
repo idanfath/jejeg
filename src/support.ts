@@ -1,23 +1,14 @@
 /**
- * Debug: ?allowMobile=true skips the phone and browser blocks, to try Jejeg on a real device (propped up, screen on).
- * Remembered for the tab, so a reload keeps it; ?allowMobile=false turns it off.
+ * Jejeg needs a webcam API and MediaStreamTrackProcessor to stream frames into the detection worker.
+ * Chromium has it on the main thread; Safari (and every iOS browser, all WebKit) only inside workers, where
+ * the detector creates it from the transferred track. Firefox has neither.
  */
-function allowMobile() {
-  const q = new URLSearchParams(location.search).get('allowMobile');
-  try {
-    if (q !== null) sessionStorage.setItem('jejeg.allowMobile', q);
-    return sessionStorage.getItem('jejeg.allowMobile') === 'true';
-  } catch { return q === 'true'; }
-}
-
-/** Jejeg needs desktop Chromium: MediaStreamTrackProcessor (frames into the worker) and a webcam API. */
-export function supportCheck(): { ok: true } | { ok: false; reason: 'browser' | 'mobile' | 'camera' } {
-  if (allowMobile()) return !navigator.mediaDevices?.getUserMedia ? { ok: false, reason: 'camera' } : { ok: true };
-  const ua = navigator.userAgent;
-  if (/Android|iPhone|iPad|Mobi/i.test(ua)) return { ok: false, reason: 'mobile' };
-  const brands: { brand: string }[] = (navigator as any).userAgentData?.brands ?? [];
-  const chromium = brands.some((b) => /Chrom|Edge/.test(b.brand)) || (/Chrome\//.test(ua) && !/Firefox|OPR/.test(ua));
-  if (!chromium || !('MediaStreamTrackProcessor' in globalThis)) return { ok: false, reason: 'browser' };
+export function supportCheck(): { ok: true } | { ok: false; reason: 'browser' | 'camera' | 'insecure' } {
+  // Browsers only expose the camera on https or localhost; a LAN address like http://192.168.x.x has none.
+  if (!window.isSecureContext) return { ok: false, reason: 'insecure' };
   if (!navigator.mediaDevices?.getUserMedia) return { ok: false, reason: 'camera' };
+  const ua = navigator.userAgent;
+  const webkit = /AppleWebKit/.test(ua) && !/Chrome\/|Chromium\//.test(ua);
+  if (!('MediaStreamTrackProcessor' in globalThis) && !webkit) return { ok: false, reason: 'browser' };
   return { ok: true };
 }

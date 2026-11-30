@@ -7,7 +7,7 @@
 Jejeg watches your head, shoulders and blinks through the webcam, entirely in the browser,
 and speaks up when you slouch, tilt, stop blinking, or stare at the screen for too long.
 
-No account · No server · Nothing uploaded · Desktop Chrome & Edge
+No account · No server · Nothing uploaded · Chrome, Edge & Safari (desktop and mobile)
 
 **[jejeg.zidanbox.com](https://jejeg.zidanbox.com)**
 
