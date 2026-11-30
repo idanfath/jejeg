@@ -3,6 +3,7 @@ import { ModelLoading } from '../components/ModelLoading';
 import { unlockAudio } from '../../engine/platform/audio';
 import { engine } from '../../engine/engine';
 import { askNotify, notify, notifyPermission, type NotifyPermission } from '../../engine/platform/notify';
+import { isMobile, notifyNeedsInstall } from '../../engine/platform/device';
 import { navigate } from '../../router';
 import { Preview } from '../components/Preview';
 import { useEngine } from '../useEngine';
@@ -37,7 +38,8 @@ function CameraStep({ next }: { next: () => void }) {
     <section className="grid items-start gap-10 md:grid-cols-[1fr_auto]">
       <div className="max-w-md">
         <h1 className="word word-fluid text-7xl">Kamera</h1>
-        <p className="mt-6 text-lg leading-relaxed">Jejeg perlu webcam untuk melihat posisi kepalamu.</p>
+        <p className="mt-6 text-lg leading-relaxed">Jejeg perlu kamera untuk melihat posisi kepalamu.</p>
+        {isMobile && <p className="mt-3 text-sm">Sandarkan HP atau tablet di stand, jangan dipegang. Tiap kali kamera bergeser, patokan posturmu ikut bergeser.</p>}
         <p className="mt-3 text-ink-2 text-sm">Kamera tidak harus tepat di depan. Di samping juga bisa, selama wajah terlihat.</p>
         <p className="mt-3 text-ink-2 text-sm">Jika wajah tidak terlihat jelas, deteksi kedipan mungkin tidak akurat.</p>
         <div className="mt-8 flex flex-wrap gap-3">
@@ -45,7 +47,7 @@ function CameraStep({ next }: { next: () => void }) {
           {s.camera === 'on' && <button className="btn btn-solid" onClick={next} disabled={!ready || !s.face}>Lanjut</button>}
         </div>
         <p className="mt-4 min-h-6 text-[15px]" role="status">
-          {s.camera === 'denied' && 'Izin kamera ditolak. Buka ikon kamera di address bar, izinkan, lalu muat ulang halaman.'}
+          {s.camera === 'denied' && (isMobile ? 'Izin kamera ditolak. Izinkan kamera untuk situs ini di pengaturan browser, lalu muat ulang halaman.' : 'Izin kamera ditolak. Buka ikon kamera di address bar, izinkan, lalu muat ulang halaman.')}
           {s.camera === 'error' && `Kamera tidak bisa dibuka: ${s.cameraError ?? ''}`}
           {s.camera === 'on' && s.model === 'loading' && <ModelLoading s={s} />}
           {s.model === 'error' && `Model gagal dimuat: ${s.cameraError ?? ''}`}
@@ -65,14 +67,15 @@ function NotifyStep({ next }: { next: () => void }) {
     <section className="max-w-lg">
       <h1 className="word word-fluid text-7xl">Notifikasi</h1>
       <p className="mt-6 text-lg leading-relaxed">Pengingat dikirim sebagai notifikasi, jadi tetap sampai saat kamu sedang di aplikasi lain.</p>
+      {notifyNeedsInstall ? <InstallHint /> : null}
       <div className="mt-8 flex flex-wrap gap-3">
-        {perm === 'default' && <button className="btn btn-solid" onClick={async () => setPerm(await askNotify())}>Izinkan notifikasi</button>}
+        {perm === 'default' && !notifyNeedsInstall && <button className="btn btn-solid" onClick={async () => setPerm(await askNotify())}>Izinkan notifikasi</button>}
         {perm === 'granted' && <button className="btn" onClick={async () => setSent(await notify('Tes dari Jejeg', 'Pengingat akan muncul seperti ini.', 'jejeg-test'))}>Kirim tes</button>}
-        <button className={`btn ${perm === 'default' ? '' : 'btn-solid'}`} onClick={next}>{perm === 'granted' ? 'Lanjut' : 'Lewati'}</button>
+        <button className={`btn ${perm === 'default' && !notifyNeedsInstall ? '' : 'btn-solid'}`} onClick={next}>{perm === 'granted' ? 'Lanjut' : 'Lewati'}</button>
       </div>
       <p className="mt-4 min-h-6 text-[15px]" role="status">
-        {perm === 'denied' && 'Notifikasi diblokir. Jejeg tetap jalan; ikon dan judul tab tetap menunjukkan postur.'}
-        {perm === 'unsupported' && 'Browser ini tidak mendukung notifikasi.'}
+        {perm === 'denied' && (isMobile ? 'Notifikasi diblokir. Jejeg tetap jalan; suara dan layar tetap menunjukkan postur.' : 'Notifikasi diblokir. Jejeg tetap jalan; ikon dan judul tab tetap menunjukkan postur.')}
+        {perm === 'unsupported' && !notifyNeedsInstall && 'Browser ini tidak mendukung notifikasi.'}
         {sent && 'Terkirim. Kalau tidak muncul, cek mode Jangan Ganggu di sistem operasimu.'}
       </p>
     </section>
@@ -130,5 +133,20 @@ function ZeroStep() {
       </div>
       {s.camera === 'on' && <Preview width={300} />}
     </section>
+  );
+}
+
+/** iOS only shows web notifications for a site added to the home screen. */
+export function InstallHint({ className = 'mt-6' }: { className?: string }) {
+  return (
+    <div className={`${className} border-2 border-ink p-4 text-[15px] leading-relaxed`}>
+      <p className="font-semibold">Di iPhone dan iPad, notifikasi hanya jalan kalau Jejeg dipasang di Layar Utama.</p>
+      <ol className="mt-2 list-decimal space-y-1 pl-5 text-ink-2">
+        <li>Tekan tombol <b className="text-ink">Bagikan</b> di browser.</li>
+        <li>Pilih <b className="text-ink">Tambah ke Layar Utama</b>.</li>
+        <li>Buka Jejeg dari ikon barunya, lalu nyalakan notifikasi di Setelan.</li>
+      </ol>
+      <p className="mt-2 text-ink-2">Tanpa itu, Jejeg tetap jalan dengan suara.</p>
+    </div>
   );
 }

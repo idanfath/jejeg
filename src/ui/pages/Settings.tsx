@@ -3,6 +3,8 @@ import { CHIMES, chime, playVoice, unlockAudio } from '../../engine/platform/aud
 import { PERSONAS, coverage, type VoiceLang } from '../../engine/platform/voices';
 import { engine } from '../../engine/engine';
 import { askNotify, notifyPermission, type NotifyPermission } from '../../engine/platform/notify';
+import { notifyNeedsInstall } from '../../engine/platform/device';
+import { InstallHint } from './Setup';
 import { navigate } from '../../router';
 import type { Settings as S } from '../../engine/types';
 import { useEngine } from '../useEngine';
@@ -121,12 +123,12 @@ function Seg<T extends string | number>({ value, onChange, options }: { value: T
   );
 }
 
-function Toggle({ label, hint, value, onChange }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void }) {
+function Toggle({ label, hint, value, onChange, disabled }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <div className="mt-8 flex items-start justify-between gap-6">
       <div><p className="font-semibold">{label}</p>{hint && <p className="mt-1 text-sm text-ink-2">{hint}</p>}</div>
-      <button role="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)}
-        className={`relative mt-1 h-7 w-12 shrink-0 rounded-full border-2 border-ink ${value ? 'bg-fluid' : 'bg-bg-2'}`}>
+      <button role="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)} disabled={disabled}
+        className={`relative mt-1 h-7 w-12 shrink-0 rounded-full border-2 border-ink disabled:opacity-40 ${value ? 'bg-fluid' : 'bg-bg-2'}`}>
         <span className={`absolute top-0.5 h-5 w-5 rounded-full border-2 border-[#1C1B19] bg-[#F6F8E4] transition-[left] ${value ? 'left-[22px]' : 'left-0.5'}`} />
       </button>
     </div>
@@ -136,16 +138,17 @@ function Toggle({ label, hint, value, onChange }: { label: string; hint?: string
 function NotifyToggle() {
   const s = useEngine();
   const [perm, setPerm] = useState<NotifyPermission>(notifyPermission());
-  const on = s.settings.notify;
+  const on = s.settings.notify && !notifyNeedsInstall;
   return (
     <>
-      <Toggle label="Notifikasi" hint="Pengingat juga muncul sebagai notifikasi desktop, jadi tetap terlihat walau kamu sedang di aplikasi lain."
-        value={on} onChange={async (v) => {
+      <Toggle label="Notifikasi" hint="Pengingat juga muncul sebagai notifikasi, jadi tetap terlihat walau kamu sedang di aplikasi lain."
+        disabled={notifyNeedsInstall} value={on} onChange={async (v) => {
           engine.setSettings({ notify: v });
           if (v && perm === 'default') setPerm(await askNotify());
         }} />
       {on && perm === 'denied' && <p className="mt-2 text-sm text-red">Notifikasi diblokir browser. Izinkan lewat ikon gembok di address bar.</p>}
       {on && perm === 'unsupported' && <p className="mt-2 text-sm text-ink-2">Browser ini tidak mendukung notifikasi.</p>}
+      {notifyNeedsInstall && <InstallHint className="mt-3" />}
     </>
   );
 }

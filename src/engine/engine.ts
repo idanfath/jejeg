@@ -9,6 +9,7 @@ import { notify } from './platform/notify';
 import { PostureTracker, deviation, makeBaseline } from './logic/posture';
 import { ReminderScheduler, type ReminderKind } from './logic/reminders';
 import { DayRecorder, type DayStats } from './logic/stats';
+import { keepAwake, onWakeLock } from './platform/wakelock';
 import { load, loadBaseline, loadSettings, save, saveBaseline, saveSettings, wipeAll } from './platform/storage';
 import { BLINK_MAX_YAW, type Baseline, type Deviation, type Features, type Mode, type PostureState, type Settings } from './types';
 
@@ -33,6 +34,8 @@ export interface Snapshot {
   nextBreakMs: number;
   today: DayStats;
   outSince: number | null;
+  /** the screen wake lock is held (false where unsupported or refused) */
+  awake: boolean;
 }
 
 export interface ModeLogEntry { t: number; from: Mode; to: Mode; reason: string; fps: number; visibility: string; ua: string }
@@ -93,8 +96,9 @@ class Engine {
     this.counter.threshold = baseline?.blinkThr ?? 0.5;
     this.snap = {
       camera: 'off', cameraError: null, model: 'idle', download: null, monitoring: false, userPaused: false, mode: 'B', state: 'absent', face: false,
-      blinkRate: null, offFrame: false, lastReminder: null, baseline, settings, nextBreakMs: this.reminders.nextBreakIn(), today: { ...this.rec.day }, outSince: null,
+      blinkRate: null, offFrame: false, lastReminder: null, baseline, settings, nextBreakMs: this.reminders.nextBreakIn(), today: { ...this.rec.day }, outSince: null, awake: false,
     };
+    onWakeLock((awake) => { if (awake !== this.snap.awake) this.set({ awake }); });
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => this.tick(Date.now(), true));
       document.addEventListener('freeze', () => { this.frozen = true; this.tick(Date.now(), true); });
@@ -194,7 +198,8 @@ class Engine {
   // ---- monitoring ----
   async startMonitoring() {
     if (!this.snap.baseline) return false;
-    if (!(await this.startCamera())) return false;
+    keepAwake(true); // inside the click, before any await: some browsers want the gesture
+    if (!(await this.startCamera())) { keepAwake(false); return false; }
     this.set({ monitoring: true, userPaused: false });
     return true;
   }
@@ -342,6 +347,7 @@ class Engine {
   /** Tab title + favicon carry the status into the tab strip. */
   private updateChrome() {
     const s = this.snap;
+    keepAwake(s.monitoring && !s.userPaused);
     if (!s.monitoring) { document.title = 'Jejeg'; drawFavicon('off'); return; }
     if (s.userPaused || this.fallback.mode === 'paused') { document.title = 'Jeda · Jejeg'; drawFavicon('paused'); return; }
     const state = this.posture.state;

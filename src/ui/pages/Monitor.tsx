@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { askNotify, notifyPermission } from '../../engine/platform/notify';
 import { unlockAudio } from '../../engine/platform/audio';
 import { engine, WORDS, type Snapshot } from '../../engine/engine';
+import { isMobile } from '../../engine/platform/device';
+import { wakeLockSupported } from '../../engine/platform/wakelock';
 import { navigate } from '../../router';
 import { Level } from '../components/Level';
 import { ModelLoading } from '../components/ModelLoading';
@@ -55,8 +57,15 @@ export function Monitor() {
           {live && s.state === 'slouch' && !s.offFrame && s.outSince && Date.now() - s.outSince > 3 * 60_000 && (
             <p className="mt-4 max-w-md text-[15px]">Bungkuk terus lebih dari 3 menit. Kalau kamera atau kursimu bergeser, <button className="link" onClick={() => navigate('/setup?step=zero')}>kalibrasi ulang</button>.</p>
           )}
-          {s.camera === 'denied' && <p className="mt-4">Izin kamera ditolak. Izinkan lewat ikon kamera di address bar.</p>}
-          {s.monitoring && <p className="mt-8 max-w-md text-[15px] text-ink-2">Kamu bebas untuk mengganti tab atau minimize window ini.</p>}
+          {s.camera === 'denied' && <p className="mt-4">{isMobile ? 'Izin kamera ditolak. Izinkan kamera untuk situs ini di pengaturan browser.' : 'Izin kamera ditolak. Izinkan lewat ikon kamera di address bar.'}</p>}
+          {s.monitoring && !isMobile && <p className="mt-8 max-w-md text-[15px] text-ink-2">Kamu bebas untuk mengganti tab atau minimize window ini.</p>}
+          {s.monitoring && isMobile && (
+            <p className="mt-8 max-w-md text-[15px] text-ink-2">
+              Biarkan halaman ini terbuka. Kalau kamu pindah aplikasi atau layar terkunci, pemantauan berhenti sampai kamu kembali.
+              {live && !s.awake && (wakeLockSupported() ? ' Layar belum bisa dijaga tetap menyala, mungkin karena mode hemat daya.' : ' Browser ini tidak bisa menjaga layar tetap menyala.')}
+              {live && !s.awake && ' Atur kunci otomatis ke “Jangan” selama memantau.'}
+            </p>
+          )}
           {s.mode !== 'B' && s.monitoring && !s.userPaused && (
             <p className="mt-3 max-w-md text-[15px] text-ink-2">
               {s.mode === 'paused' ? 'Browser menahan tab ini, jadi pemantauan berhenti. Kembali ke tab ini untuk melanjutkan.'
@@ -102,10 +111,10 @@ function NotifyWarning() {
   if (perm === 'granted' || perm === 'unsupported') return null;
   return (
     <p className="mt-4 max-w-md text-[15px]">
-      Notifikasi {perm === 'denied' ? 'diblokir' : 'belum diizinkan'}, jadi pengingat hanya terdengar dan muncul di judul tab.{' '}
+      Notifikasi {perm === 'denied' ? 'diblokir' : 'belum diizinkan'}, jadi pengingat hanya {isMobile ? 'terdengar dan tampil di layar ini' : 'terdengar dan muncul di judul tab'}.{' '}
       {perm === 'default'
         ? <button className="link" onClick={async () => setPerm(await askNotify())}>Izinkan notifikasi</button>
-        : 'Izinkan lewat ikon gembok di address bar.'}
+        : isMobile ? 'Izinkan lewat pengaturan situs di browser.' : 'Izinkan lewat ikon gembok di address bar.'}
     </p>
   );
 }
