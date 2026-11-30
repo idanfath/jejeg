@@ -140,9 +140,10 @@ class Engine {
     return true;
   }
 
-  private startWorker() {
+  /** restart: a watchdog restart keeps model 'ready' (the reload is cached), so the UI doesn't flash "loading". */
+  private startWorker(restart = false) {
     if (this.worker || !this.stream) return;
-    this.set({ model: 'loading', download: { loaded: 0, total: 0, bps: 0, since: Date.now() } });
+    if (!restart) this.set({ model: 'loading', download: { loaded: 0, total: 0, bps: 0, since: Date.now() } });
     let lastDl = { t: Date.now(), loaded: 0 };
     const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
     w.onmessage = (ev) => {
@@ -185,7 +186,7 @@ class Engine {
     const old = this.worker;
     this.worker = null;
     old.terminate();
-    this.startWorker();
+    this.startWorker(true);
   }
 
   /** Stops the camera completely (the webcam light goes off) and the detection worker. */
@@ -262,7 +263,12 @@ class Engine {
     const s = this.snap.settings;
     if (s.sound === 'voice') playVoice(kind, s.chime); else if (s.sound === 'chime') chime(s.chime);
   }
-  wipe() { this.stopAll(); wipeAll(); this.rec = new DayRecorder(); this.modeLog = []; this.applyBaseline(null); this.set({ settings: loadSettings(), today: { ...this.rec.day } }); }
+  wipe() {
+    this.stopAll(); wipeAll();
+    this.rec = new DayRecorder(); this.modeLog = []; this.reminders.reset();
+    this.applyBaseline(null);
+    this.set({ settings: loadSettings(), today: { ...this.rec.day }, nextBreakMs: this.reminders.nextBreakIn(), lastReminder: null, outSince: null });
+  }
 
   // ---- per frame (~10 Hz in B, ~5 Hz in A) ----
   private onFrame(t: number, f: Features | null) {
