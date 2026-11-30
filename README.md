@@ -4,7 +4,7 @@
 
 **A spirit level for your back.**
 
-Jejeg watches your head, shoulders and blinks through the webcam, entirely in the browser,
+Jejeg watches your head, shoulders and blinks through the camera, entirely in the browser,
 and speaks up when you slouch, tilt, stop blinking, or stare at the screen for too long.
 
 No account · No server · Nothing uploaded · Chrome, Edge & Safari (desktop and mobile)
@@ -38,7 +38,7 @@ it drifts sideways. Stay past the line long enough, and a voice tells you what i
   </tr>
   <tr>
     <td><b>Ringkasan.</b> Today as a measuring tape, one mark per minute, plus the last seven days. <i>(Shown with sample history.)</i></td>
-    <td><b>Setelan.</b> Sensitivity, delay, blink and 20-20-20 reminders, voice persona, volume, notifications.</td>
+    <td><b>Setelan.</b> Sensitivity, delay, blink and 20-20-20 reminders, voice persona, volume, notifications, and on phones the movement pause.</td>
   </tr>
 </table>
 
@@ -51,12 +51,13 @@ it drifts sideways. Stay past the line long enough, and a voice tells you what i
 | **Blinks** | Blinks per minute against your own calibrated eye. Paused automatically when the face is turned too far to read. Optional. |
 | **20-20-20** | Every 20 minutes of screen time: look 6 m away for 20 seconds. Walking away resets the clock. |
 | **Voice reminders** | Spoken in Indonesian or English by one of eight personas, five lightly varied lines each, so it never sounds like a looped alarm. Or a soft chime, or silence. |
-| **Background** | Keeps working when you switch tabs or minimise the window. |
+| **Background** | On a computer, keeps working when you switch tabs or minimise the window. |
+| **Phones & tablets** | Meant for a device on a stand. Keeps the screen awake while monitoring. Pauses when the device is moved or rotated, shows a live level of its tilt against the calibration, and resumes once it is back in place (or asks to recalibrate). Mobile browsers stop the camera in the background, so the page has to stay open. |
 
 ## How it works
 
 ```
-webcam ──► MediaStreamTrackProcessor ──► module worker
+camera ──► MediaStreamTrackProcessor ──► module worker
                                           ├─ FaceLandmarker  10 fps  → eye line, nose, head pose, blink
                                           └─ PoseLandmarker   2 fps  → ears, shoulders
                                                      │
@@ -75,6 +76,10 @@ webcam ──► MediaStreamTrackProcessor ──► module worker
   that is a slouch, not "away" (for up to 2 minutes).
 - **Background fallback** (`src/engine/logic/fallback.ts`): worker → worker + inaudible tone (exempts the tab from throttling)
   → main-thread loop → paused with one notification. A watchdog restarts detection if the model stalls.
+- **Device motion** (`src/engine/logic/motion.ts`): on phones and tablets the direction of gravity is saved with the calibration.
+  A shake or a fast turn pauses monitoring; once the device has been still for 1.5 s its tilt is compared with the saved one
+  (4°, 8° or 15° by sensitivity), and a change of screen orientation always counts. iOS asks for motion access on the calibrate
+  and start buttons; without it only rotation is detected.
 - **Storage** is `localStorage` only: settings, the calibration, and per-day totals with a per-minute timeline (30 days).
 - **Offline**: a service worker caches the WASM runtime and models (about 25 MB, once) after the first visit.
 
@@ -83,9 +88,12 @@ webcam ──► MediaStreamTrackProcessor ──► module worker
 ```sh
 pnpm install
 pnpm dev     # copies the MediaPipe WASM and downloads the face + pose models into public/ on first run
-pnpm test    # posture, shoulders, blink, reminders, fallback state machine
+pnpm test    # posture, shoulders, blink, reminders, fallback state machine, device motion
 pnpm build   # static site in dist/; vercel.json has the SPA rewrites and cache headers
 ```
+
+`pnpm dev` serves over https with a self-signed certificate and listens on the LAN, so a phone on the same network can
+open it (accept the certificate warning): browsers only give camera access on https or localhost.
 
 End-to-end with a fake camera (Chrome plus a `.y4m` video of a face):
 
@@ -119,13 +127,17 @@ src/
       posture.ts       calibration, deviation, camera-angle weighting, smoothing + hysteresis
       reminders.ts     when to remind: slouch/tilt delay, low blink rate, 20-20-20
       fallback.ts      background-tab state machine
+      motion.ts        device moved / rotated: pause, compare tilt with calibration, resume
       blink.ts, stats.ts
     platform/        browser side effects
       audio.ts         chimes (synthesised), voice clips, one sound at a time
       voices.ts, notify.ts, favicon.ts, storage.ts
+      motion.ts        device motion permission + events
+      wakelock.ts      keep the screen on while monitoring
+      device.ts        phone/tablet, iOS, installed-to-home-screen checks
   ui/
     pages/           Welcome, Setup, Monitor, Stats, Settings
-    components/      Level (the spirit level), Preview, ModelLoading, Header
+    components/      Level (the spirit level), MotionDialog, Preview, ModelLoading, Header
 public/voice/      voice clips: <lang>/<persona>/<kind>-<n>.mp3
 scripts/           asset fetch, voice manifest, icons, e2e
 ```
