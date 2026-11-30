@@ -1,5 +1,18 @@
+/**
+ * Debug: ?allowMobile=true skips the phone and browser blocks, to try Jejeg on a real device (propped up, screen on).
+ * Remembered for the tab, so a reload keeps it; ?allowMobile=false turns it off.
+ */
+function allowMobile() {
+  const q = new URLSearchParams(location.search).get('allowMobile');
+  try {
+    if (q !== null) sessionStorage.setItem('jejeg.allowMobile', q);
+    return sessionStorage.getItem('jejeg.allowMobile') === 'true';
+  } catch { return q === 'true'; }
+}
+
 /** Jejeg needs desktop Chromium: MediaStreamTrackProcessor (frames into the worker) and a webcam API. */
 export function supportCheck(): { ok: true } | { ok: false; reason: 'browser' | 'mobile' | 'camera' } {
+  if (allowMobile()) return navigator.mediaDevices?.getUserMedia ? { ok: true } : { ok: false, reason: 'camera' };
   const ua = navigator.userAgent;
   if (/Android|iPhone|iPad|Mobi/i.test(ua)) return { ok: false, reason: 'mobile' };
   const brands: { brand: string }[] = (navigator as any).userAgentData?.brands ?? [];
