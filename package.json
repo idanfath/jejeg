@@ -1,7 +1,17 @@
 {
   "name": "jejeg",
+  "description": "Jejeg watches your head, shoulders and blinks through the camera, entirely in the browser, and speaks up when you slouch, tilt, stop blinking, or stare at the screen for too long.",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
+  "homepage": "https://jejeg.zidanbox.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/idanfath/jejeg.git"
+  },
+  "bugs": {
+    "url": "https://github.com/idanfath/jejeg/issues"
+  },
   "type": "module",
   "scripts": {
     "dev": "node scripts/fetch-assets.mjs && vite",

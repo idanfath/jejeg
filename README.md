@@ -168,3 +168,7 @@ Adding voice clips: drop them in `public/voice/…` and run `node scripts/voice-
 - Face and pose tracking: [MediaPipe Tasks Vision](https://ai.google.dev/edge/mediapipe) (Apache 2.0), self-hosted.
 - Voices: generated with [ElevenLabs](https://elevenlabs.io) (free tier: attribution required, non-commercial use).
 - Type: [Archivo](https://fonts.google.com/specimen/Archivo) (OFL), self-hosted via Fontsource.
+
+## License
+
+Code is licensed under [MIT](LICENSE) (third-party voice clips in `public/voice/` remain subject to ElevenLabs free-tier terms noted above).
