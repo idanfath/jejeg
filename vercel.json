@@ -1,5 +1,5 @@
 {
-  "rewrites": [{ "source": "/((?!wasm/|models/|assets/|sw.js|favicon).*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!wasm/|models/|assets/|voice/|sw\\.js|favicon|robots\\.txt|sitemap\\.xml|manifest\\.webmanifest|icon-).*)", "destination": "/index.html" }],
   "headers": [
     { "source": "/wasm/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
     { "source": "/models/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
