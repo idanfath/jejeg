@@ -30,7 +30,7 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Setelan">
-      <button className="absolute inset-0 bg-[#1C1B1955]" aria-label="Tutup setelan" onClick={onClose} />
+      <button className="absolute inset-0 cursor-default bg-[#1C1B1955]" aria-label="Tutup setelan" onClick={onClose} />
       <div ref={panel} tabIndex={-1} className="relative h-full w-full max-w-md overflow-y-auto border-ink sm:border-l-2 bg-bg px-6 py-6 outline-none">
         <div className="flex items-center justify-between">
           <h2 className="word text-5xl">Setelan</h2>
@@ -150,11 +150,19 @@ function AccountSettings({ onClose }: { onClose: () => void }) {
 
   if (!a.user) return (
     <Field label="Akun" hint="Tidak wajib. Masuk kalau mau riwayat dari beberapa perangkat digabung.">
-      <button className="btn w-full justify-center" disabled={busy} onClick={async () => { setBusy(true); await sync.signInGoogle(); setBusy(false); }}>Masuk dengan Google</button>
-      <form className="mt-3 flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (!email.trim()) return; setBusy(true); await sync.signInEmail(email.trim()); setBusy(false); }}>
+      <button className="btn w-full justify-center" disabled={busy} onClick={async () => { setBusy(true); await sync.signInGoogle(); setBusy(false); }}>
+        <GoogleIcon />
+        Masuk dengan Google
+      </button>
+      <div className="my-4 flex items-center gap-3 text-sm text-ink-2" aria-hidden="true">
+        <span className="h-px flex-1 bg-rule" />
+        <span>atau</span>
+        <span className="h-px flex-1 bg-rule" />
+      </div>
+      <form className="flex flex-col gap-2" onSubmit={async (e) => { e.preventDefault(); if (!email.trim()) return; setBusy(true); await sync.signInEmail(email.trim()); setBusy(false); }}>
         <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@kamu.com" aria-label="Email"
-          className="min-w-0 flex-1 border-2 border-ink bg-bg px-3 py-2 text-[15px]" />
-        <button className="btn shrink-0" type="submit" disabled={busy}>Kirim tautan masuk</button>
+          className="w-full border-2 border-ink bg-bg px-3 py-2 text-[15px]" />
+        <button className="btn w-full justify-center" type="submit" disabled={busy}>Kirim tautan masuk</button>
       </form>
       {a.linkSentTo && <p className="mt-2 text-sm">Tautan masuk sudah dikirim ke {a.linkSentTo}. Buka dari email itu di browser ini.</p>}
       {st.kind === 'error' && <p className="mt-2 text-sm text-red">Gagal: {st.message.slice(0, 80)}</p>}
@@ -307,5 +315,16 @@ function Chip({ on, onClick, children }: { on?: boolean; onClick: () => void; ch
   return (
     <button role={on !== undefined ? 'radio' : undefined} aria-checked={on !== undefined ? on : undefined} onClick={onClick}
       className={`border-2 px-2 py-1.5 text-center text-[15px] ${on ? 'border-ink bg-ink text-bg' : 'border-rule hover:border-ink'}`}>{children}</button>
+  );
+}
+
+function GoogleIcon() {
+  return (
+    <svg className="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" />
+      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+    </svg>
   );
 }

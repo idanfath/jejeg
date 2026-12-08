@@ -42,6 +42,7 @@
 
 html, body { background: var(--bg); color: var(--ink); }
 body { font-family: var(--font-sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+@layer base { button:not(:disabled) { cursor: pointer; } }
 
 /* Condensed heavy for the one status word; everything else runs at normal width. */
 .word { font-stretch: 62%; font-weight: 860; line-height: 0.82; letter-spacing: -0.01em; }
