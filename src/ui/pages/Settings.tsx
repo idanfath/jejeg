@@ -9,9 +9,13 @@ import { InstallHint } from './Setup';
 import { navigate } from '../../router';
 import type { Settings as S } from '../../engine/types';
 import { useEngine } from '../useEngine';
+import { useSync } from '../useSync';
+import { sync } from '../../sync/controller';
+import type { SyncStatus } from '../../sync/types';
 
 export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const s = useEngine();
+  const acct = useSync();
   const [confirm, setConfirm] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -83,13 +87,15 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
           <Seg value={s.settings.theme} onChange={(v) => set({ theme: v })} options={[['auto', 'Otomatis'], ['light', 'Terang'], ['dark', 'Gelap']]} />
         </Field>
 
+        {acct.available && <AccountSettings />}
+
         <div className="mt-10 space-y-3 border-t-2 border-ink pt-6">
           <button className="btn w-full justify-center" onClick={() => { onClose(); navigate('/setup?step=zero'); }}>Kalibrasi ulang</button>
           {!confirm ? (
             <button className="btn w-full justify-center" onClick={() => setConfirm(true)}>Hapus semua data</button>
           ) : (
             <div className="border-2 border-red p-4">
-              <p>Kalibrasi, setelan, dan seluruh riwayat di browser ini akan dihapus, lalu kamera dimatikan.</p>
+              <p>Kalibrasi, setelan, dan seluruh riwayat di browser ini akan dihapus, lalu kamera dimatikan.{acct.user && ' Kamu juga keluar dari akun. Data di cloud tetap ada.'}</p>
               <div className="mt-4 flex gap-3">
                 <button className="btn" style={{ borderColor: 'var(--red)', color: 'var(--red)' }} onClick={() => { engine.wipe(); onClose(); navigate('/', true); }}>Hapus</button>
                 <button className="btn" onClick={() => setConfirm(false)}>Batal</button>
@@ -97,10 +103,75 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
             </div>
           )}
         </div>
-        <p className="mt-8 text-sm text-ink-2">Jejeg tidak memakai akun maupun server. Semua setelan dan riwayat hanya tersimpan di browser ini.</p>
+        <p className="mt-8 text-sm text-ink-2">{acct.available
+          ? 'Akun tidak wajib. Tanpa masuk, semua setelan dan riwayat hanya tersimpan di browser ini.'
+          : 'Jejeg tidak memakai akun maupun server. Semua setelan dan riwayat hanya tersimpan di browser ini.'}</p>
         <p className="mt-2 text-sm text-ink-2">Suara pengingat dibuat dengan <a className="link" href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a>. Deteksi wajah dan bahu memakai <a className="link" href="https://ai.google.dev/edge/mediapipe" target="_blank" rel="noopener noreferrer">MediaPipe</a>.</p>
       </div>
     </div>
+  );
+}
+
+const hhmm = (t: number) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+function statusText(st: SyncStatus, auto: boolean) {
+  if (st.kind === 'syncing') return 'Menyinkronkan…';
+  if (st.kind === 'ok') return `Tersinkron ${hhmm(st.at)}`;
+  if (st.kind === 'error') return `Gagal sinkron ${hhmm(st.at)}: ${st.message.slice(0, 80)}`;
+  return auto ? 'Belum tersinkron.' : 'Sinkron otomatis mati.';
+}
+
+/** Optional account: only rendered when the app was built with Supabase env. */
+function AccountSettings() {
+  const s = useEngine();
+  const a = useSync();
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [confirmCloud, setConfirmCloud] = useState(false);
+  const [cloudGone, setCloudGone] = useState(false);
+  const auto = s.settings.autoSync;
+  const st = a.status;
+  const privacy = <p className="mt-3 text-sm text-ink-2">Yang dikirim hanya total harian per perangkat: lama tegak, bungkuk, tidak di depan layar, jumlah kedip, dan istirahat. Tanpa video, tanpa pita per menit.</p>;
+
+  if (!a.user) return (
+    <Field label="Akun" hint="Tidak wajib. Masuk kalau mau riwayat dari beberapa perangkat digabung.">
+      <button className="btn w-full justify-center" disabled={busy} onClick={async () => { setBusy(true); await sync.signInGoogle(); setBusy(false); }}>Masuk dengan Google</button>
+      <form className="mt-3 flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (!email.trim()) return; setBusy(true); await sync.signInEmail(email.trim()); setBusy(false); }}>
+        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@kamu.com" aria-label="Email"
+          className="min-w-0 flex-1 border-2 border-ink bg-bg px-3 py-2 text-[15px]" />
+        <button className="btn shrink-0" type="submit" disabled={busy}>Kirim tautan masuk</button>
+      </form>
+      {a.linkSentTo && <p className="mt-2 text-sm">Tautan masuk sudah dikirim ke {a.linkSentTo}. Buka dari email itu di browser ini.</p>}
+      {st.kind === 'error' && <p className="mt-2 text-sm text-red">Gagal: {st.message.slice(0, 80)}</p>}
+      {privacy}
+    </Field>
+  );
+
+  return (
+    <Field label="Akun">
+      <p className="text-[15px]">Masuk sebagai <span className="font-semibold">{a.user.email ?? 'akun tanpa email'}</span></p>
+      <Toggle label="Sinkron otomatis" hint="Kirim catatan perangkat ini saat sesi selesai, ambil catatan perangkat lain saat aplikasi dibuka."
+        value={auto} onChange={(v) => { engine.setSettings({ autoSync: v }); if (v) void sync.syncNow(); }} />
+      <p className={`mt-2 text-sm ${st.kind === 'error' ? 'text-red' : 'text-ink-2'}`} aria-live="polite">{statusText(st, auto)}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button className="btn" disabled={st.kind === 'syncing' || a.askMerge} onClick={() => void sync.syncNow()}>Sinkronkan sekarang</button>
+        <button className="btn" onClick={() => void sync.signOut()}>Keluar</button>
+      </div>
+      <p className="mt-2 text-sm text-ink-2">Keluar tidak menghapus riwayat di browser ini.</p>
+      {!confirmCloud ? (
+        <button className="btn mt-4" onClick={() => { setConfirmCloud(true); setCloudGone(false); }}>Hapus data cloud</button>
+      ) : (
+        <div className="mt-4 border-2 border-red p-4">
+          <p>Semua riwayat di akunmu, dari semua perangkat, dihapus dari cloud. Riwayat di browser ini tetap.</p>
+          <div className="mt-4 flex gap-3">
+            <button className="btn" style={{ borderColor: 'var(--red)', color: 'var(--red)' }} disabled={busy}
+              onClick={async () => { setBusy(true); const ok = await sync.deleteCloud(); setBusy(false); setConfirmCloud(false); setCloudGone(ok); }}>Hapus</button>
+            <button className="btn" onClick={() => setConfirmCloud(false)}>Batal</button>
+          </div>
+        </div>
+      )}
+      {cloudGone && <p className="mt-2 text-sm text-ink-2">Data cloud sudah dihapus.</p>}
+      {privacy}
+    </Field>
   );
 }
 

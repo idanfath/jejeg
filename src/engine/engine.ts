@@ -14,6 +14,7 @@ import { MotionGuard, MOTION_SENS, SETTLE_MS, bubble, type MotionSample } from '
 import { askMotion, listenMotion, motionNeedsAsk, motionSupported, screenOrient, type MotionPermission } from './platform/motion';
 import { isMobile } from './platform/device';
 import { load, loadBaseline, loadSettings, save, saveBaseline, saveSettings, wipeAll } from './platform/storage';
+import { sync } from '../sync/controller';
 import { BLINK_MAX_YAW, type Baseline, type Deviation, type Features, type Mode, type PostureState, type Settings } from './types';
 
 export type CameraState = 'off' | 'starting' | 'on' | 'denied' | 'error';
@@ -117,7 +118,7 @@ class Engine {
       document.addEventListener('visibilitychange', () => this.tick(Date.now(), true));
       document.addEventListener('freeze', () => { this.frozen = true; this.tick(Date.now(), true); });
       document.addEventListener('resume', () => { this.frozen = false; });
-      window.addEventListener('pagehide', () => this.rec.flush());
+      window.addEventListener('pagehide', () => { this.rec.flush(); sync.pushSoon(); });
       matchMedia('(orientation: portrait)').addEventListener('change', () => this.onOrient());
       if (this.snap.motionPerm === 'granted') this.listenMotion();
       setInterval(() => { this.tick(Date.now()); this.watchdog(); }, 1000); // backup heartbeat; the worker's is primary
@@ -236,8 +237,8 @@ class Engine {
     this.updateChrome();
   }
   /** Leave setup without monitoring: nothing should keep the camera open. */
-  releaseIfIdle() { if (!this.snap.monitoring) { this.rec.flush(); this.releaseCamera(); } }
-  stopAll() { this.rec.flush(); this.teardown(); this.updateChrome(); }
+  releaseIfIdle() { if (!this.snap.monitoring) { this.rec.flush(); sync.pushSoon(); this.releaseCamera(); } }
+  stopAll() { this.rec.flush(); sync.pushSoon(); this.teardown(); this.updateChrome(); }
 
   setSettings(p: Partial<Settings>) {
     const s = { ...this.snap.settings, ...p }; saveSettings(s); setVolume(s.volume); setVoice(s.voiceLang, s.persona[s.voiceLang]); this.set({ settings: s });
@@ -248,8 +249,9 @@ class Engine {
     const s = this.snap.settings;
     if (s.sound === 'voice') playVoice(kind, s.chime); else if (s.sound === 'chime') chime(s.chime);
   }
+  /** Wipes everything under `jejeg.`: history, other devices' cache, device id, sync state and the account session. */
   wipe() {
-    this.stopAll(); wipeAll();
+    sync.reset(); this.stopAll(); wipeAll();
     this.rec = new DayRecorder(); this.modeLog = []; this.reminders.reset();
     this.applyBaseline(null);
     this.set({ settings: loadSettings(), today: { ...this.rec.day }, nextBreakMs: this.reminders.nextBreakIn(), lastReminder: null, outSince: null });

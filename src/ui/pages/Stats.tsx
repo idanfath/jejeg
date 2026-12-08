@@ -1,14 +1,19 @@
 import type { JSX } from 'react';
-import { lastDays, type DayStats } from '../../engine/logic/stats';
+import { lastDays, loadRemote, type DayStats } from '../../engine/logic/stats';
+import { sumDays } from '../../sync/rows';
 import { fmtDur } from '../format';
 import { useEngine } from '../useEngine';
+import { useSync } from '../useSync';
 
 const DAY_NAMES = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
 /** Summary as a measuring tape: one graduation per minute, slouching printed in tape red. */
 export function Stats() {
   const s = useEngine();
-  const today = s.today;
+  useSync(); // re-render when a pull brings in other devices' totals
+  const remote = loadRemote(s.today.date);
+  const today = sumDays(s.today, remote); // the tape (per-minute timeline) stays this device's only
+  const others = !!remote && Object.keys(remote).length > 0;
   const week = lastDays(7).map((d) => (d.date === today.date ? today : d));
   const total = today.upSec + today.outSec;
   const blinkAvg = today.blinkValidSec > 120 ? (today.blinks / today.blinkValidSec) * 60 : null;
@@ -27,6 +32,7 @@ export function Stats() {
             <Num label="Pengingat 20-20-20" value={String(today.breaks)} />
           </dl>
           <Tape day={today} />
+          {others && <p className="mt-2 text-sm text-ink-2">Angka di atas termasuk perangkat lain di akunmu. Pita hanya dari perangkat ini.</p>}
         </>
       )}
 

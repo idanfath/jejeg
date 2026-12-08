@@ -58,8 +58,10 @@ export interface Settings {
   motionIntroSeen: boolean;
   /** auto = follow the system light/dark setting */
   theme: 'auto' | 'light' | 'dark';
+  /** optional cloud sync (only when the app is built with Supabase env): push at session end, pull on open */
+  autoSync: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { sensitivity: 1, slouchDelaySec: 30, blinkReminder: true, lowBlinkPerMin: 8, notify: true, sound: 'voice', chime: 'lonceng', volume: 0.8, voiceLang: 'id', persona: { id: 'zan', en: 'jacob' }, twenty: true, motionPause: true, motionSens: 'mid', motionIntroSeen: false, theme: 'auto' };
+export const DEFAULT_SETTINGS: Settings = { sensitivity: 1, slouchDelaySec: 30, blinkReminder: true, lowBlinkPerMin: 8, notify: true, sound: 'voice', chime: 'lonceng', volume: 0.8, voiceLang: 'id', persona: { id: 'zan', en: 'jacob' }, twenty: true, motionPause: true, motionSens: 'mid', motionIntroSeen: false, theme: 'auto', autoSync: true };
 
 export const BLINK_MAX_YAW = 35; // deg; beyond this one eye is foreshortened and blink scores are unreliable

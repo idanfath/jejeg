@@ -4,6 +4,7 @@ import { Header } from './ui/components/Header';
 import { Monitor } from './ui/pages/Monitor';
 import { SettingsDrawer } from './ui/pages/Settings';
 import { MotionDialog } from './ui/components/MotionDialog';
+import { MergeDialog } from './ui/components/MergeDialog';
 import { Setup } from './ui/pages/Setup';
 import { Stats } from './ui/pages/Stats';
 import { Welcome } from './ui/pages/Welcome';
@@ -29,6 +30,7 @@ export function App() {
       {route !== '/' && <Header route={route} onSettings={() => setSettings(true)} />}
       {page}
       <MotionDialog />
+      <MergeDialog />
       <SettingsDrawer open={settings} onClose={() => setSettings(false)} />
     </>
   );

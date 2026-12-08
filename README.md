@@ -7,7 +7,7 @@
 Jejeg watches your head, shoulders and blinks through the camera, entirely in the browser,
 and speaks up when you slouch, tilt, stop blinking, or stare at the screen for too long.
 
-No account · No server · Nothing uploaded · Chrome, Edge & Safari (desktop and mobile)
+Account optional · Nothing uploaded unless you sign in · Chrome, Edge & Safari (desktop and mobile)
 
 **[jejeg.zidanbox.com](https://jejeg.zidanbox.com)**
 
@@ -99,7 +99,7 @@ camera ──► MediaStreamTrackProcessor ──► module worker
   A shake or a fast turn pauses monitoring; once the device has been still for 1.5 s its tilt is compared with the saved one
   (4°, 8° or 15° by sensitivity), and a change of screen orientation always counts. iOS asks for motion access on the calibrate
   and start buttons; without it only rotation is detected.
-- **Storage** is `localStorage` only: settings, the calibration, and per-day totals with a per-minute timeline (30 days).
+- **Storage** stays local-first: `localStorage` is the source of truth for settings, calibration, and per-day totals with a per-minute timeline (30 days). With optional sync enabled, daily totals per device are also kept in Supabase; other devices' totals are cached locally under `jejeg.remote.day.*` and summed into the 7-day history.
 - **Offline**: a service worker caches the WASM runtime and models (about 25 MB, once) after the first visit.
 
 ## Run it
@@ -107,7 +107,7 @@ camera ──► MediaStreamTrackProcessor ──► module worker
 ```sh
 pnpm install
 pnpm dev     # copies the MediaPipe WASM and downloads the face + pose models into public/ on first run
-pnpm test    # posture, shoulders, blink, reminders, fallback state machine, device motion
+pnpm test    # posture, shoulders, blink, reminders, fallback state machine, device motion, sync
 pnpm build   # static site in dist/; vercel.json has the SPA rewrites and cache headers
 ```
 
@@ -127,6 +127,32 @@ and upload `public/wasm/*` to `<base>/tasks-vision-1.2.3/` and the two models to
 The CDN needs CORS for the app's origin and `application/wasm` / `text/javascript` content types. Unset, everything is
 served from the site itself. Production uses `https://cdn.zidanbox.com/jejeg` (R2); upload with `scripts/upload-cdn.sh` after
 upgrading `@mediapipe/tasks-vision` or a model.
+
+## Optional sync
+
+Without `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, there is no account UI and no network call; `pnpm install && pnpm dev` works exactly as before.
+
+- **What is sent:** per day, per device — upright, slouch and away seconds, blinks, blink-readable seconds, and 20-20-20 breaks. Never video, landmarks, or the per-minute timeline.
+- **Multi-device totals:** each browser writes its own row (`device_id`), so totals from several devices add up instead of overwriting each other.
+
+### Setup
+
+1. Create a [Supabase](https://supabase.com) project.
+2. Copy `.env.example` to `.env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (anon or publishable key).
+3. Apply the schema migration: either run `supabase db push` with the Supabase CLI or paste `supabase/migrations/20261208113747_daily_stats.sql` into the Supabase SQL editor.
+4. Configure Auth in the Supabase dashboard:
+   - **Authentication → URL Configuration**: set **Site URL** to your origin, and add `<origin>/app` (plus `http://localhost:5173/app` and `https://localhost:5173/app` for local dev) to **Redirect URLs**.
+   - **Email**: enable the Email provider (magic link).
+   - **Google**: create a Web application OAuth client in Google Cloud with authorized redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`, then paste its client ID and secret into the Supabase Google provider.
+
+### Behaviour
+
+- Pushes this device's daily totals at the end of a session, and pulls other devices' totals on open and after sign-in.
+- The **Auto-sync** toggle controls automatic push and pull.
+- The first sign-in on a device with local history asks whether to upload the last 30 days.
+- Signing out keeps local data on this browser.
+- **Hapus data cloud** deletes only cloud rows.
+- **Hapus semua data** wipes local data including the session and device id (this browser becomes a new device; cloud rows stay until deleted).
 
 ## Project layout
 
@@ -154,11 +180,13 @@ src/
       motion.ts        device motion permission + events
       wakelock.ts      keep the screen on while monitoring
       device.ts        phone/tablet, iOS, installed-to-home-screen checks
+  sync/            optional Supabase sync: client (null without env), device id, row mappers, push/pull
   ui/
     pages/           Welcome, Setup, Monitor, Stats, Settings
     components/      Level (the spirit level), MotionDialog, Preview, ModelLoading, Header
 public/voice/      voice clips: <lang>/<persona>/<kind>-<n>.mp3
 scripts/           asset fetch, voice manifest, icons, e2e, phone screenshots
+supabase/migrations/  Postgres schema and RLS policies for daily_stats
 ```
 
 Adding voice clips: drop them in `public/voice/…` and run `node scripts/voice-manifest.mjs`.
