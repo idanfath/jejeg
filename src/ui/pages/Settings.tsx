@@ -87,7 +87,7 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
           <Seg value={s.settings.theme} onChange={(v) => set({ theme: v })} options={[['auto', 'Otomatis'], ['light', 'Terang'], ['dark', 'Gelap']]} />
         </Field>
 
-        {acct.available && <AccountSettings />}
+        {acct.available && <AccountSettings onClose={onClose} />}
 
         <div className="mt-10 space-y-3 border-t-2 border-ink pt-6">
           <button className="btn w-full justify-center" onClick={() => { onClose(); navigate('/setup?step=zero'); }}>Kalibrasi ulang</button>
@@ -121,7 +121,7 @@ function statusText(st: SyncStatus, auto: boolean) {
 }
 
 /** Optional account: only rendered when the app was built with Supabase env. */
-function AccountSettings() {
+function AccountSettings({ onClose }: { onClose: () => void }) {
   const s = useEngine();
   const a = useSync();
   const [email, setEmail] = useState('');
@@ -130,7 +130,23 @@ function AccountSettings() {
   const [cloudGone, setCloudGone] = useState(false);
   const auto = s.settings.autoSync;
   const st = a.status;
-  const privacy = <p className="mt-3 text-sm text-ink-2">Yang dikirim hanya total harian per perangkat: lama tegak, bungkuk, tidak di depan layar, jumlah kedip, dan istirahat. Tanpa video, tanpa pita per menit.</p>;
+  const privacy = (
+    <p className="mt-3 text-sm text-ink-2">
+      Yang dikirim hanya total harian per perangkat: lama tegak, bungkuk, tidak di depan layar, jumlah kedip, dan istirahat. Tanpa video, tanpa pita per menit.{' '}
+      <a
+        className="link hover:text-ink"
+        href="/privacy"
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          onClose();
+          navigate('/privacy');
+        }}
+      >
+        Privasi
+      </a>.
+    </p>
+  );
 
   if (!a.user) return (
     <Field label="Akun" hint="Tidak wajib. Masuk kalau mau riwayat dari beberapa perangkat digabung.">

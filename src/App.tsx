@@ -5,6 +5,7 @@ import { Monitor } from './ui/pages/Monitor';
 import { SettingsDrawer } from './ui/pages/Settings';
 import { MotionDialog } from './ui/components/MotionDialog';
 import { MergeDialog } from './ui/components/MergeDialog';
+import { Privacy } from './ui/pages/Privacy';
 import { Setup } from './ui/pages/Setup';
 import { Stats } from './ui/pages/Stats';
 import { Welcome } from './ui/pages/Welcome';
@@ -23,8 +24,8 @@ export function App() {
   // Returning users (zero already set) skip the welcome page.
   useEffect(() => { if (route === '/' && s.baseline && support.ok) navigate('/app', true); }, [route, s.baseline]);
 
-  if (!support.ok) return <Unsupported reason={support.reason} />;
-  const page = route === '/setup' ? <Setup /> : route === '/app' ? <Monitor /> : route === '/stats' ? <Stats /> : <Welcome />;
+  if (route !== '/privacy' && !support.ok) return <Unsupported reason={support.reason} />;
+  const page = route === '/privacy' ? <Privacy /> : route === '/setup' ? <Setup /> : route === '/app' ? <Monitor /> : route === '/stats' ? <Stats /> : <Welcome />;
   return (
     <>
       {route !== '/' && <Header route={route} onSettings={() => setSettings(true)} />}
