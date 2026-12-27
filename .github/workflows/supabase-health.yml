@@ -1,0 +1,24 @@
+name: Supabase health check
+
+on:
+  schedule:
+    - cron: '17 4 */3 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify PostgreSQL responds and rejects anonymous stats access
+        env:
+          API_KEY: ${{ secrets.JEJEG_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          status=$(curl --silent --show-error --retry 2 --max-time 20 \
+            -H "apikey: $API_KEY" -o response.json -w '%{http_code}' \
+            'https://qgsjzsssvptvfubpudyj.supabase.co/rest/v1/daily_stats?limit=0')
+          echo "HTTP $status"
+          test "$status" = 401
+          jq -e '.code == "42501" and (.message | contains("permission denied for table daily_stats"))' response.json
